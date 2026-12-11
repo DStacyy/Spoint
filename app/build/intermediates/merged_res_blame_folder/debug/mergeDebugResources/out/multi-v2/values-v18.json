@@ -1,0 +1,19 @@
+{
+    "logs": [
+        {
+            "outputFile": "com.belajar.spoint.app-mergeDebugResources-62:/values-v18/values-v18.xml",
+            "map": [
+                {
+                    "source": "C:\\Users\\Celeste\\.gradle\\caches\\8.14.6\\transforms\\202c5f9b961895dc12cdcdf2ddabed05\\transformed\\appcompat-1.6.1\\res\\values-v18\\values-v18.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endColumns": "48",
+                        "endOffsets": "99"
+                    }
+                }
+            ]
+        }
+    ]
+}
