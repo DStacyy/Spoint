@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -653,20 +654,22 @@ private fun ActiveWorkoutContent(
                 ) {
                     OutlinedButton(
                         onClick = { onToggleLockMode(true) },
+                        contentPadding = PaddingValues(horizontal = 8.dp),
                         modifier = Modifier
                             .weight(1f)
                             .height(54.dp),
                         shape = RoundedCornerShape(16.dp)
                     ) {
-                        Icon(Icons.Rounded.Lock, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(strings.lockBtn)
+                        Icon(Icons.Rounded.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(strings.lockBtn, maxLines = 1, softWrap = false)
                     }
 
                     val isPaused = snapshot.state == WorkoutState.PAUSED_MANUAL ||
                         snapshot.state == WorkoutState.PAUSED_AUTO
                     Button(
                         onClick = { if (isPaused) onResumeManual() else onPauseManual() },
+                        contentPadding = PaddingValues(horizontal = 8.dp),
                         modifier = Modifier
                             .weight(1f)
                             .height(54.dp),
@@ -674,23 +677,25 @@ private fun ActiveWorkoutContent(
                     ) {
                         Icon(
                             if (isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
-                            contentDescription = null
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(if (isPaused) strings.resumeBtn else strings.pauseBtn)
+                        Text(if (isPaused) strings.resumeBtn else strings.pauseBtn, maxLines = 1, softWrap = false)
                     }
 
                     Button(
                         onClick = { showStopDialog = true },
+                        contentPadding = PaddingValues(horizontal = 8.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = SoftCoral),
                         modifier = Modifier
                             .weight(1f)
                             .height(54.dp),
                         shape = RoundedCornerShape(16.dp)
                     ) {
-                        Icon(Icons.Rounded.Stop, contentDescription = null)
+                        Icon(Icons.Rounded.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(strings.finishBtn)
+                        Text(strings.finishBtn, maxLines = 1, softWrap = false)
                     }
                 }
             }

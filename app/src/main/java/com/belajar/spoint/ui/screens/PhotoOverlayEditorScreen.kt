@@ -56,6 +56,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -186,11 +187,13 @@ fun PhotoOverlayEditorScreen(
 
                     val actualBoxW = if (measuredBoxSize.width > 0) measuredBoxSize.width.toFloat() else fallbackWidthPx
                     val actualBoxH = if (measuredBoxSize.height > 0) measuredBoxSize.height.toFloat() else fallbackHeightPx
+                    val currentBoxW by rememberUpdatedState(actualBoxW)
+                    val currentBoxH by rememberUpdatedState(actualBoxH)
 
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .pointerInput(containerWidthPx, containerHeightPx, actualBoxW, actualBoxH) {
+                            .pointerInput(containerWidthPx, containerHeightPx) {
                                 detectTransformGestures { _, pan, zoom, _ ->
                                     val newScale = OverlayGeometry.clampScale(overlayScale * zoom)
                                     overlayScale = newScale
@@ -199,8 +202,8 @@ fun PhotoOverlayEditorScreen(
                                     val (nx, ny) = OverlayGeometry.clampCenter(
                                         nextX,
                                         nextY,
-                                        (actualBoxW / 2f) / containerWidthPx,
-                                        (actualBoxH / 2f) / containerHeightPx
+                                        (currentBoxW / 2f) / containerWidthPx,
+                                        (currentBoxH / 2f) / containerHeightPx
                                     )
                                     centerX = nx
                                     centerY = ny
