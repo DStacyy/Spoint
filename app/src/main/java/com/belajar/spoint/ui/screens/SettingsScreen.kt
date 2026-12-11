@@ -18,13 +18,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -32,15 +36,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.belajar.spoint.data.SpointStrings
+import com.belajar.spoint.model.AppLanguage
 import com.belajar.spoint.model.AutoSwitchSensitivity
 import com.belajar.spoint.model.ThemeMode
 
 @Composable
 fun SettingsScreen(
+    strings: SpointStrings,
+    language: AppLanguage,
     themeMode: ThemeMode,
     sensitivity: AutoSwitchSensitivity,
+    voiceCoachEnabled: Boolean,
+    onSelectLanguage: (AppLanguage) -> Unit,
     onSelectTheme: (ThemeMode) -> Unit,
     onSelectSensitivity: (AutoSwitchSensitivity) -> Unit,
+    onToggleVoiceCoach: (Boolean) -> Unit,
+    onExportHistory: () -> Unit,
+    onImportHistory: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -53,10 +66,73 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(
-            text = "Pengaturan",
+            text = strings.settingsTitle,
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold
         )
+
+        // Language Section
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = strings.languageTitle,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                AppLanguage.entries.forEach { lang ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelectLanguage(lang) }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = language == lang,
+                            onClick = { onSelectLanguage(lang) }
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(text = lang.displayName, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
+
+        // Voice Guide Toggle
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = strings.voiceCoach,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = strings.voiceCoachDesc,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Switch(
+                    checked = voiceCoachEnabled,
+                    onCheckedChange = onToggleVoiceCoach
+                )
+            }
+        }
 
         // Theme Section
         Card(
@@ -65,17 +141,17 @@ fun SettingsScreen(
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
-                    text = "Tampilan & Tema",
+                    text = strings.themeTitle,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 ThemeMode.entries.forEach { mode ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onSelectTheme(mode) }
-                            .padding(vertical = 6.dp),
+                            .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(
@@ -83,7 +159,7 @@ fun SettingsScreen(
                             onClick = { onSelectTheme(mode) }
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(text = mode.label, style = MaterialTheme.typography.bodyMedium)
+                        Text(text = strings.themeName(mode), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
@@ -96,17 +172,17 @@ fun SettingsScreen(
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
-                    text = "Sensitivitas Auto Switch",
+                    text = strings.sensitivityTitle,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 AutoSwitchSensitivity.entries.forEach { item ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onSelectSensitivity(item) }
-                            .padding(vertical = 6.dp),
+                            .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(
@@ -116,16 +192,60 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Column {
                             Text(
-                                text = item.label,
+                                text = strings.sensitivityName(item),
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Medium
                             )
                             Text(
-                                text = item.description,
+                                text = strings.sensitivityDesc(item),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                    }
+                }
+            }
+        }
+
+        // Backup & Restore JSON
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = strings.backupRestoreTitle,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = strings.backupRestoreDesc,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Button(
+                        onClick = onExportHistory,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(Icons.Rounded.CloudUpload, contentDescription = null)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(strings.exportBtn)
+                    }
+                    OutlinedButton(
+                        onClick = onImportHistory,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(Icons.Rounded.CloudDownload, contentDescription = null)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(strings.importBtn)
                     }
                 }
             }
@@ -147,7 +267,7 @@ fun SettingsScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Optimasi Baterai Realme UI",
+                        text = strings.batteryTitle,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -155,7 +275,7 @@ fun SettingsScreen(
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Agar GPS tidak mati saat layar terkunci di saku, buka Info Aplikasi > Penggunaan Baterai > aktifkan Izinkan aktivitas latar belakang.",
+                    text = strings.batteryDesc,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
@@ -168,7 +288,7 @@ fun SettingsScreen(
                         context.startActivity(intent)
                     }
                 ) {
-                    Text("Buka Info Aplikasi")
+                    Text(strings.openAppInfo)
                 }
             }
         }
@@ -192,12 +312,12 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
-                        text = "Spoint (Sport Point) v1.0.2",
+                        text = "Spoint (Sport Point) v1.1.0",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Pelacak bersepeda & berlari full offline dengan Auto Switch, Lock Mode, Splits 1km, dan Fun Fact.",
+                        text = "Pelacak bersepeda, lari & jalan kaki full offline dengan suara panduan, overlay foto, dan backup JSON.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

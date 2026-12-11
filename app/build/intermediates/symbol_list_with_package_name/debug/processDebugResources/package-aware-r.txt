@@ -2957,6 +2957,7 @@ drawable ic_mtrl_chip_close_circle
 drawable ic_search_black_24
 drawable ic_sport_bike
 drawable ic_sport_run
+drawable ic_sport_walk
 drawable ic_stat_bolt
 drawable ic_stat_location
 drawable ic_stat_sparkle

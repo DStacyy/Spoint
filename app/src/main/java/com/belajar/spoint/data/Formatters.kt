@@ -1,5 +1,6 @@
 package com.belajar.spoint.data
 
+import com.belajar.spoint.model.AppLanguage
 import com.belajar.spoint.model.SportType
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -33,12 +34,12 @@ object Formatters {
 
     fun formatDistanceKm(distanceMeters: Double): String {
         val km = (distanceMeters / 1000.0).coerceAtLeast(0.0)
-        return String.format(Locale("id", "ID"), "%.2f", km)
+        return String.format(Locale.forLanguageTag("id-ID"), "%.2f", km)
     }
 
     fun formatSpeedKmh(speedKmh: Double): String {
         val safe = speedKmh.coerceAtLeast(0.0)
-        return String.format(Locale("id", "ID"), "%.1f", safe)
+        return String.format(Locale.forLanguageTag("id-ID"), "%.1f", safe)
     }
 
     fun speedToPaceSeconds(speedKmh: Double): Long {
@@ -56,24 +57,41 @@ object Formatters {
     fun formatPrimaryMetric(sportType: SportType, speedKmh: Double): String {
         return when (sportType) {
             SportType.CYCLING -> "${formatSpeedKmh(speedKmh)} km/j"
-            SportType.RUNNING -> "${formatPace(speedToPaceSeconds(speedKmh))} /km"
+            SportType.RUNNING, SportType.WALKING -> "${formatPace(speedToPaceSeconds(speedKmh))} /km"
         }
     }
 
     fun formatDateTime(millis: Long): String {
-        val sdf = SimpleDateFormat("EEE, d MMM yyyy • HH:mm", Locale("id", "ID"))
+        val sdf = SimpleDateFormat("EEE, d MMM yyyy • HH:mm", Locale.forLanguageTag("id-ID"))
         return sdf.format(Date(millis))
     }
 
-    fun defaultSessionTitle(sportType: SportType, startMillis: Long): String {
+    fun defaultSessionTitle(
+        sportType: SportType,
+        startMillis: Long,
+        lang: AppLanguage = AppLanguage.INDONESIAN
+    ): String {
         val cal = Calendar.getInstance().apply { timeInMillis = startMillis }
         val hour = cal.get(Calendar.HOUR_OF_DAY)
-        val timeOfDay = when (hour) {
-            in 4..10 -> "Pagi"
-            in 11..14 -> "Siang"
-            in 15..18 -> "Sore"
-            else -> "Malam"
+        return when (lang) {
+            AppLanguage.INDONESIAN -> {
+                val timeOfDay = when (hour) {
+                    in 4..10 -> "Pagi"
+                    in 11..14 -> "Siang"
+                    in 15..18 -> "Sore"
+                    else -> "Malam"
+                }
+                "${sportType.label(lang)} $timeOfDay"
+            }
+            AppLanguage.ENGLISH -> {
+                val timeOfDay = when (hour) {
+                    in 4..11 -> "Morning"
+                    in 12..16 -> "Afternoon"
+                    in 17..20 -> "Evening"
+                    else -> "Night"
+                }
+                "$timeOfDay ${sportType.label(lang)}"
+            }
         }
-        return "${sportType.label} $timeOfDay"
     }
 }

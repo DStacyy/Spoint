@@ -18,9 +18,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.DirectionsBike
+import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
+import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.DirectionsBike
-import androidx.compose.material.icons.rounded.DirectionsRun
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -41,12 +43,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.belajar.spoint.data.Formatters
+import com.belajar.spoint.data.PersonalBestCalculator
+import com.belajar.spoint.data.SpointStrings
 import com.belajar.spoint.model.SportType
 import com.belajar.spoint.model.WorkoutSession
+import com.belajar.spoint.ui.theme.WarmAmber
 
 @Composable
 fun HistoryScreen(
     sessions: List<WorkoutSession>,
+    strings: SpointStrings,
     onSelectSession: (WorkoutSession) -> Unit,
     onDeleteSession: (Long) -> Unit,
     modifier: Modifier = Modifier
@@ -67,7 +73,7 @@ fun HistoryScreen(
                 ) { Text("Hapus") }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) { Text("Batal") }
+                TextButton(onClick = { pendingDelete = null }) { Text(strings.cancel) }
             }
         )
     }
@@ -76,6 +82,7 @@ fun HistoryScreen(
     val weeklySessions = sessions.filter { it.startTimeMillis >= weekAgo }
     val weeklyDistance = weeklySessions.sumOf { it.distanceMeters }
     val weeklyMoving = weeklySessions.sumOf { it.movingSeconds }
+    val personalBests = remember(sessions) { PersonalBestCalculator.compute(sessions) }
 
     LazyColumn(
         modifier = modifier
@@ -86,13 +93,13 @@ fun HistoryScreen(
         item {
             Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = "Riwayat Olahraga",
+                text = strings.historyTitle,
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Weekly Snapshot Card (Strava-inspired)
+            // Weekly Snapshot Card
             Card(
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(
@@ -105,7 +112,7 @@ fun HistoryScreen(
                         .padding(18.dp)
                 ) {
                     Text(
-                        text = "7 Hari Terakhir",
+                        text = strings.last7Days,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -123,7 +130,7 @@ fun HistoryScreen(
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                             Text(
-                                text = "Sesi",
+                                text = strings.sessionsCount,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
@@ -136,7 +143,7 @@ fun HistoryScreen(
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                             Text(
-                                text = "Total Jarak",
+                                text = strings.totalDistance,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
@@ -149,10 +156,81 @@ fun HistoryScreen(
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                             Text(
-                                text = "Waktu Gerak",
+                                text = strings.movingTime,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
+                        }
+                    }
+                }
+            }
+
+            if (sessions.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Card(
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Rounded.EmojiEvents,
+                                contentDescription = null,
+                                tint = WarmAmber,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = strings.personalBestsTitle,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column {
+                                Text(
+                                    text = "${Formatters.formatDistanceKm(personalBests.maxDistanceMeters)} km",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = strings.farthestDistance,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = "${Formatters.formatSpeedKmh(personalBests.maxSpeedKmh)} km/j",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = strings.topSpeed,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = personalBests.fastestKmSeconds?.let { Formatters.formatDuration(it) } ?: "--:--",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = strings.fastestKm,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
@@ -172,13 +250,13 @@ fun HistoryScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "Belum ada riwayat sesi",
+                            text = strings.emptyHistoryTitle,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Mulai bersepeda atau berlari di tab Olahraga untuk melihat ringkasan dan fun fact di sini.",
+                            text = strings.emptyHistoryDesc,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -207,9 +285,13 @@ fun HistoryScreen(
                                 .background(MaterialTheme.colorScheme.primaryContainer),
                             contentAlignment = Alignment.Center
                         ) {
+                            val icon = when (session.sportType) {
+                                SportType.CYCLING -> Icons.AutoMirrored.Rounded.DirectionsBike
+                                SportType.RUNNING -> Icons.AutoMirrored.Rounded.DirectionsRun
+                                SportType.WALKING -> Icons.AutoMirrored.Rounded.DirectionsWalk
+                            }
                             Icon(
-                                imageVector = if (session.sportType == SportType.CYCLING)
-                                    Icons.Rounded.DirectionsBike else Icons.Rounded.DirectionsRun,
+                                imageVector = icon,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.size(22.dp)

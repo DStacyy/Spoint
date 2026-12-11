@@ -19,8 +19,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DirectionsBike
-import androidx.compose.material.icons.rounded.DirectionsRun
+import androidx.compose.material.icons.automirrored.rounded.DirectionsBike
+import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
+import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.GpsFixed
 import androidx.compose.material.icons.rounded.GpsNotFixed
 import androidx.compose.material.icons.rounded.Lock
@@ -32,6 +33,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -47,9 +49,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.belajar.spoint.data.Formatters
+import com.belajar.spoint.data.SpointStrings
+import com.belajar.spoint.model.AppLanguage
 import com.belajar.spoint.model.LiveWorkoutSnapshot
 import com.belajar.spoint.model.SportType
 import com.belajar.spoint.model.WorkoutState
@@ -60,30 +65,53 @@ import com.belajar.spoint.ui.theme.WarmAmber
 @Composable
 fun TrackScreen(
     snapshot: LiveWorkoutSnapshot,
+    strings: SpointStrings,
+    language: AppLanguage,
+    voiceCoachEnabled: Boolean,
+    countdownSeconds: Int,
     hasLocationPermission: Boolean,
     onRequestPermission: () -> Unit,
     onSelectSport: (SportType) -> Unit,
     onToggleAutoSwitch: (Boolean) -> Unit,
+    onToggleVoiceCoach: (Boolean) -> Unit,
+    onSelectCountdown: (Int) -> Unit,
     onToggleLockMode: (Boolean) -> Unit,
     onStartWorkout: () -> Unit,
+    onSkipCountdown: () -> Unit,
+    onCancelCountdown: () -> Unit,
     onPauseManual: () -> Unit,
     onResumeManual: () -> Unit,
     onFinishWorkout: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    if (snapshot.state == WorkoutState.IDLE) {
-        PreWorkoutContent(
+    when (snapshot.state) {
+        WorkoutState.IDLE -> PreWorkoutContent(
             snapshot = snapshot,
+            strings = strings,
+            language = language,
+            voiceCoachEnabled = voiceCoachEnabled,
+            countdownSeconds = countdownSeconds,
             hasLocationPermission = hasLocationPermission,
             onRequestPermission = onRequestPermission,
             onSelectSport = onSelectSport,
             onToggleAutoSwitch = onToggleAutoSwitch,
+            onToggleVoiceCoach = onToggleVoiceCoach,
+            onSelectCountdown = onSelectCountdown,
             onStartWorkout = onStartWorkout,
             modifier = modifier
         )
-    } else {
-        ActiveWorkoutContent(
+        WorkoutState.COUNTDOWN -> CountdownContent(
             snapshot = snapshot,
+            strings = strings,
+            language = language,
+            onSkip = onSkipCountdown,
+            onCancel = onCancelCountdown,
+            modifier = modifier
+        )
+        else -> ActiveWorkoutContent(
+            snapshot = snapshot,
+            strings = strings,
+            language = language,
             onToggleAutoSwitch = onToggleAutoSwitch,
             onToggleLockMode = onToggleLockMode,
             onPauseManual = onPauseManual,
@@ -97,10 +125,16 @@ fun TrackScreen(
 @Composable
 private fun PreWorkoutContent(
     snapshot: LiveWorkoutSnapshot,
+    strings: SpointStrings,
+    language: AppLanguage,
+    voiceCoachEnabled: Boolean,
+    countdownSeconds: Int,
     hasLocationPermission: Boolean,
     onRequestPermission: () -> Unit,
     onSelectSport: (SportType) -> Unit,
     onToggleAutoSwitch: (Boolean) -> Unit,
+    onToggleVoiceCoach: (Boolean) -> Unit,
+    onSelectCountdown: (Int) -> Unit,
     onStartWorkout: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -109,9 +143,8 @@ private fun PreWorkoutContent(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Header
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -125,7 +158,7 @@ private fun PreWorkoutContent(
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = "Siap bergerak offline hari ini?",
+                    text = strings.readyToMove,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -146,87 +179,147 @@ private fun PreWorkoutContent(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "Izin Lokasi Diperlukan",
+                        text = if (language == AppLanguage.INDONESIAN) "Izin Lokasi Diperlukan" else "Location Permission Required",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Spoint memakai GPS perangkat secara offline untuk menghitung jarak dan kecepatan.",
+                        text = if (language == AppLanguage.INDONESIAN)
+                            "Spoint memakai GPS perangkat secara offline untuk menghitung jarak dan kecepatan."
+                        else "Spoint uses offline device GPS to measure distance and speed.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Button(onClick = onRequestPermission) {
-                        Text("Berikan Izin Lokasi")
+                        Text(if (language == AppLanguage.INDONESIAN) "Berikan Izin Lokasi" else "Grant Location")
                     }
                 }
             }
         }
 
         Text(
-            text = "Pilih Mode Olahraga",
+            text = strings.chooseSportMode,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold
         )
 
+        // 3 Symmetric Side-by-Side Sport Cards
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             SportModeCard(
-                title = "Bersepeda",
-                subtitle = "Metrik km/jam",
-                icon = Icons.Rounded.DirectionsBike,
+                title = SportType.CYCLING.label(language),
+                subtitle = strings.metricSpeed,
+                icon = Icons.AutoMirrored.Rounded.DirectionsBike,
                 selected = snapshot.sportType == SportType.CYCLING,
                 onClick = { onSelectSport(SportType.CYCLING) },
                 modifier = Modifier.weight(1f)
             )
             SportModeCard(
-                title = "Berlari",
-                subtitle = "Metrik pace /km",
-                icon = Icons.Rounded.DirectionsRun,
+                title = SportType.RUNNING.label(language),
+                subtitle = strings.metricPace,
+                icon = Icons.AutoMirrored.Rounded.DirectionsRun,
                 selected = snapshot.sportType == SportType.RUNNING,
                 onClick = { onSelectSport(SportType.RUNNING) },
                 modifier = Modifier.weight(1f)
             )
+            SportModeCard(
+                title = SportType.WALKING.label(language),
+                subtitle = strings.metricPace,
+                icon = Icons.AutoMirrored.Rounded.DirectionsWalk,
+                selected = snapshot.sportType == SportType.WALKING,
+                onClick = { onSelectSport(SportType.WALKING) },
+                modifier = Modifier.weight(1f)
+            )
         }
 
-        // Auto Switch toggle card
+        // Auto Switch & Voice Guide Quick Toggles
         Card(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             shape = RoundedCornerShape(18.dp),
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = strings.autoSwitch,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = strings.autoSwitchDesc,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Switch(
+                        checked = snapshot.autoSwitchEnabled,
+                        onCheckedChange = onToggleAutoSwitch
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = strings.voiceCoach,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = strings.voiceCoachDesc,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Switch(
+                        checked = voiceCoachEnabled,
+                        onCheckedChange = onToggleVoiceCoach
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
                     Text(
-                        text = "Auto Switch",
+                        text = strings.countdownLabel,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold
                     )
-                    Text(
-                        text = "Otomatis jeda saat berhenti dan lanjut saat bergerak kembali",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(0, 3, 5, 10).forEach { sec ->
+                            FilterChip(
+                                selected = countdownSeconds == sec,
+                                onClick = { onSelectCountdown(sec) },
+                                label = {
+                                    Text(if (sec == 0) "Off" else "${sec}s", style = MaterialTheme.typography.labelMedium)
+                                }
+                            )
+                        }
+                    }
                 }
-                Spacer(modifier = Modifier.width(12.dp))
-                Switch(
-                    checked = snapshot.autoSwitchEnabled,
-                    onCheckedChange = onToggleAutoSwitch
-                )
             }
         }
-
-        Spacer(modifier = Modifier.height(8.dp))
 
         Button(
             onClick = {
@@ -240,7 +333,7 @@ private fun PreWorkoutContent(
             Icon(Icons.Rounded.PlayArrow, contentDescription = null)
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = "Mulai ${snapshot.sportType.label}",
+                text = "${strings.startButtonPrefix} ${snapshot.sportType.label(language)}",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -249,8 +342,88 @@ private fun PreWorkoutContent(
 }
 
 @Composable
+private fun CountdownContent(
+    snapshot: LiveWorkoutSnapshot,
+    strings: SpointStrings,
+    language: AppLanguage,
+    onSkip: () -> Unit,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = snapshot.sportType.label(language),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold
+        )
+
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = strings.countdownTitle,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            Box(
+                modifier = Modifier
+                    .size(160.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "${snapshot.countdownRemainingSeconds}",
+                    fontSize = 68.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            Spacer(modifier = Modifier.height(20.dp))
+            Text(
+                text = strings.countdownHint,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            OutlinedButton(
+                onClick = onCancel,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(54.dp),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Text(strings.cancel)
+            }
+            Button(
+                onClick = onSkip,
+                modifier = Modifier
+                    .weight(1.4f)
+                    .height(54.dp),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Text(strings.skipCountdown)
+            }
+        }
+    }
+}
+
+@Composable
 private fun ActiveWorkoutContent(
     snapshot: LiveWorkoutSnapshot,
+    strings: SpointStrings,
+    language: AppLanguage,
     onToggleAutoSwitch: (Boolean) -> Unit,
     onToggleLockMode: (Boolean) -> Unit,
     onPauseManual: () -> Unit,
@@ -263,8 +436,14 @@ private fun ActiveWorkoutContent(
     if (showStopDialog) {
         AlertDialog(
             onDismissRequest = { showStopDialog = false },
-            title = { Text("Akhiri Sesi Olahraga?") },
-            text = { Text("Sesi akan disimpan dan ringkasan beserta fun fact akan ditampilkan.") },
+            title = { Text(if (language == AppLanguage.INDONESIAN) "Akhiri Sesi Olahraga?" else "Finish Workout?") },
+            text = {
+                Text(
+                    if (language == AppLanguage.INDONESIAN)
+                        "Sesi akan disimpan dan ringkasan beserta fun fact akan ditampilkan."
+                    else "Your session will be saved and the summary will be shown."
+                )
+            },
             confirmButton = {
                 Button(
                     onClick = {
@@ -272,12 +451,12 @@ private fun ActiveWorkoutContent(
                         onFinishWorkout()
                     }
                 ) {
-                    Text("Ya, Akhiri")
+                    Text(if (language == AppLanguage.INDONESIAN) "Ya, Akhiri" else "Yes, Finish")
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showStopDialog = false }) {
-                    Text("Lanjut")
+                    Text(strings.resumeBtn)
                 }
             }
         )
@@ -289,7 +468,6 @@ private fun ActiveWorkoutContent(
             .padding(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // Top status bar
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -304,8 +482,7 @@ private fun ActiveWorkoutContent(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = if (snapshot.sportType == SportType.CYCLING)
-                            Icons.Rounded.DirectionsBike else Icons.Rounded.DirectionsRun,
+                        imageVector = sportIcon(snapshot.sportType),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.size(22.dp)
@@ -314,21 +491,21 @@ private fun ActiveWorkoutContent(
                 Spacer(modifier = Modifier.width(10.dp))
                 Column {
                     Text(
-                        text = snapshot.sportType.label,
+                        text = snapshot.sportType.label(language),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
                     val stateText = when (snapshot.state) {
-                        WorkoutState.RUNNING -> "Sedang Berjalan"
-                        WorkoutState.PAUSED_AUTO -> "Auto-Pause (Berhenti)"
-                        WorkoutState.PAUSED_MANUAL -> "Dijeda Manual"
-                        WorkoutState.IDLE -> ""
+                        WorkoutState.RUNNING -> strings.stateRunning
+                        WorkoutState.PAUSED_AUTO -> strings.stateAutoPaused
+                        WorkoutState.PAUSED_MANUAL -> strings.stateManualPaused
+                        else -> ""
                     }
                     val stateColor = when (snapshot.state) {
                         WorkoutState.RUNNING -> MaterialTheme.colorScheme.primary
                         WorkoutState.PAUSED_AUTO -> WarmAmber
                         WorkoutState.PAUSED_MANUAL -> SoftCoral
-                        WorkoutState.IDLE -> MaterialTheme.colorScheme.onSurfaceVariant
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
                     }
                     Text(
                         text = stateText,
@@ -355,7 +532,7 @@ private fun ActiveWorkoutContent(
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = "Terkunci",
+                        text = strings.lockedBadge,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -364,7 +541,6 @@ private fun ActiveWorkoutContent(
             }
         }
 
-        // Main Live Metrics
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -377,7 +553,7 @@ private fun ActiveWorkoutContent(
                 color = MaterialTheme.colorScheme.onBackground
             )
             Text(
-                text = "WAKTU BERGERAK  •  TOTAL ${Formatters.formatDuration(snapshot.elapsedSeconds)}",
+                text = "${strings.movingTimeLabel}  •  ${strings.totalLabel} ${Formatters.formatDuration(snapshot.elapsedSeconds)}",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -387,13 +563,13 @@ private fun ActiveWorkoutContent(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 LiveStatBox(
-                    label = "JARAK",
+                    label = strings.distanceLabel,
                     value = Formatters.formatDistanceKm(snapshot.distanceMeters),
                     unit = "km",
                     modifier = Modifier.weight(1f)
                 )
                 LiveStatBox(
-                    label = if (snapshot.sportType == SportType.CYCLING) "KECEPATAN" else "PACE SAAT INI",
+                    label = if (snapshot.sportType == SportType.CYCLING) strings.speedNowLabel else strings.paceNowLabel,
                     value = if (snapshot.sportType == SportType.CYCLING)
                         Formatters.formatSpeedKmh(snapshot.currentSpeedKmh)
                     else
@@ -408,7 +584,7 @@ private fun ActiveWorkoutContent(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 LiveStatBox(
-                    label = "RATA-RATA",
+                    label = strings.avgLabel,
                     value = if (snapshot.sportType == SportType.CYCLING)
                         Formatters.formatSpeedKmh(snapshot.avgSpeedKmh)
                     else
@@ -417,7 +593,7 @@ private fun ActiveWorkoutContent(
                     modifier = Modifier.weight(1f)
                 )
                 LiveStatBox(
-                    label = "MAKSIMUM",
+                    label = strings.maxLabel,
                     value = Formatters.formatSpeedKmh(snapshot.maxSpeedKmh),
                     unit = "km/j",
                     modifier = Modifier.weight(1f)
@@ -425,7 +601,6 @@ private fun ActiveWorkoutContent(
             }
         }
 
-        // Controls
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -438,16 +613,20 @@ private fun ActiveWorkoutContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Auto Switch",
+                            text = strings.autoSwitch,
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = if (snapshot.lockModeEnabled) "Dipaksa aktif oleh Lock Mode"
-                            else if (snapshot.autoSwitchEnabled) "Aktif mendeteksi gerak & henti"
-                            else "Nonaktif (kontrol manual)",
+                            text = if (snapshot.lockModeEnabled) {
+                                if (language == AppLanguage.INDONESIAN) "Dipaksa aktif oleh Lock Mode" else "Forced active by Lock Mode"
+                            } else if (snapshot.autoSwitchEnabled) {
+                                strings.autoSwitchDesc
+                            } else {
+                                if (language == AppLanguage.INDONESIAN) "Nonaktif (kontrol manual)" else "Off (manual control)"
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -478,7 +657,7 @@ private fun ActiveWorkoutContent(
                     ) {
                         Icon(Icons.Rounded.Lock, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Lock")
+                        Text(strings.lockBtn)
                     }
 
                     val isPaused = snapshot.state == WorkoutState.PAUSED_MANUAL ||
@@ -495,7 +674,7 @@ private fun ActiveWorkoutContent(
                             contentDescription = null
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(if (isPaused) "Lanjut" else "Jeda")
+                        Text(if (isPaused) strings.resumeBtn else strings.pauseBtn)
                     }
 
                     Button(
@@ -508,12 +687,18 @@ private fun ActiveWorkoutContent(
                     ) {
                         Icon(Icons.Rounded.Stop, contentDescription = null)
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Selesai")
+                        Text(strings.finishBtn)
                     }
                 }
             }
         }
     }
+}
+
+private fun sportIcon(sportType: SportType) = when (sportType) {
+    SportType.CYCLING -> Icons.AutoMirrored.Rounded.DirectionsBike
+    SportType.RUNNING -> Icons.AutoMirrored.Rounded.DirectionsRun
+    SportType.WALKING -> Icons.AutoMirrored.Rounded.DirectionsWalk
 }
 
 @Composable
@@ -527,7 +712,7 @@ private fun SportModeCard(
 ) {
     Card(
         modifier = modifier.clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer
             else MaterialTheme.colorScheme.surface
@@ -538,12 +723,12 @@ private fun SportModeCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(18.dp),
+                .padding(horizontal = 8.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
                 modifier = Modifier
-                    .size(52.dp)
+                    .size(44.dp)
                     .clip(CircleShape)
                     .background(
                         if (selected) MaterialTheme.colorScheme.primary
@@ -556,19 +741,21 @@ private fun SportModeCard(
                     contentDescription = title,
                     tint = if (selected) MaterialTheme.colorScheme.onPrimary
                     else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.size(24.dp)
                 )
             }
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
             )
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
             )
         }
     }
@@ -628,9 +815,9 @@ private fun GpsStatusPill(
         else -> MaterialTheme.colorScheme.surfaceVariant
     }
     val text = when {
-        !hasPermission -> "GPS Terkunci"
-        gpsReady -> "GPS Siap (${accuracy?.toInt() ?: 0}m)"
-        else -> "Mencari GPS..."
+        !hasPermission -> "GPS Off"
+        gpsReady -> "GPS (${accuracy?.toInt() ?: 0}m)"
+        else -> "GPS..."
     }
     Row(
         modifier = Modifier

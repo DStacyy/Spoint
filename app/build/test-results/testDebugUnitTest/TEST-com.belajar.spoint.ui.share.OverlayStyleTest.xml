@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.belajar.spoint.ui.share.OverlayStyleTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-11T07:44:38.744Z" hostname="DESKTOP-4NPIT7N" time="0.03">
+<testsuite name="com.belajar.spoint.ui.share.OverlayStyleTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-11T09:19:50.118Z" hostname="DESKTOP-4NPIT7N" time="0.016">
   <properties/>
-  <testcase name="colorPreset_cyclesThroughAllFiveAndWrapsAround" classname="com.belajar.spoint.ui.share.OverlayStyleTest" time="0.025"/>
-  <testcase name="clampCenter_keepsOverlayInsidePhotoBounds" classname="com.belajar.spoint.ui.share.OverlayStyleTest" time="0.004"/>
+  <testcase name="backdropStyle_cyclesThroughAllFourAndWrapsAround" classname="com.belajar.spoint.ui.share.OverlayStyleTest" time="0.01"/>
+  <testcase name="clampCenter_keepsOverlayInsidePhotoBounds" classname="com.belajar.spoint.ui.share.OverlayStyleTest" time="0.003"/>
+  <testcase name="clampScale_keepsPinchAndSpreadInBounds" classname="com.belajar.spoint.ui.share.OverlayStyleTest" time="0.0"/>
+  <testcase name="igStoryPalette_hasEightDistinctColors" classname="com.belajar.spoint.ui.share.OverlayStyleTest" time="0.002"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

@@ -39,11 +39,16 @@ class WorkoutTrackerEngine private constructor(private val appContext: Context) 
     private val sensorManager = appContext.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val dbHelper = WorkoutDatabaseHelper(appContext)
     private val settingsStore = SettingsStore(appContext)
+    private val voiceCoach = VoiceCoach(appContext)
 
     private val _snapshot = MutableStateFlow(LiveWorkoutSnapshot())
     val snapshot: StateFlow<LiveWorkoutSnapshot> = _snapshot.asStateFlow()
 
+    private val _longAutoPauseTriggered = MutableStateFlow(false)
+    val longAutoPauseTriggered: StateFlow<Boolean> = _longAutoPauseTriggered.asStateFlow()
+
     private var timerJob: Job? = null
+    private var countdownJob: Job? = null
     private var isLocationListening = false
     private var isSensorListening = false
 
@@ -52,10 +57,10 @@ class WorkoutTrackerEngine private constructor(private val appContext: Context) 
     private var lastMotionMillis: Long = 0L
     private var lowActivitySeconds: Int = 0
     private var consecutiveMotionSamples: Int = 0
+    private var continuousAutoPauseSeconds: Long = 0L
 
     private val completedSplits = mutableListOf<KmSplit>()
 
-    // Gravity filter fallback for devices without TYPE_LINEAR_ACCELERATION
     private val gravity = FloatArray(3)
     private var usingRawAccel = false
 
@@ -148,19 +153,78 @@ class WorkoutTrackerEngine private constructor(private val appContext: Context) 
         }
     }
 
+    fun startWorkout(sportType: SportType, autoSwitch: Boolean, countdownSeconds: Int = settingsStore.countdownSeconds.value) {
+        countdownJob?.cancel()
+        if (countdownSeconds <= 0) {
+            beginActiveTracking(sportType, autoSwitch)
+            return
+        }
+
+        _snapshot.value = LiveWorkoutSnapshot(
+            sportType = sportType,
+            state = WorkoutState.COUNTDOWN,
+            countdownRemainingSeconds = countdownSeconds,
+            autoSwitchEnabled = autoSwitch,
+            gpsAccuracyMeters = _snapshot.value.gpsAccuracyMeters,
+            gpsReady = _snapshot.value.gpsReady
+        )
+        ensureLocationUpdatesActive()
+
+        countdownJob = scope.launch {
+            var remaining = countdownSeconds
+            while (remaining > 0) {
+                _snapshot.update { it.copy(countdownRemainingSeconds = remaining) }
+                if (remaining <= 3) {
+                    voiceCoach.speakCountdownNumber(
+                        remaining,
+                        settingsStore.language.value,
+                        settingsStore.voiceCoachEnabled.value
+                    )
+                }
+                delay(1000L)
+                remaining--
+            }
+            beginActiveTracking(sportType, autoSwitch)
+        }
+    }
+
+    fun skipCountdown() {
+        val current = _snapshot.value
+        if (current.state != WorkoutState.COUNTDOWN) return
+        countdownJob?.cancel()
+        countdownJob = null
+        beginActiveTracking(current.sportType, current.autoSwitchEnabled)
+    }
+
+    fun cancelCountdown() {
+        val current = _snapshot.value
+        if (current.state != WorkoutState.COUNTDOWN) return
+        countdownJob?.cancel()
+        countdownJob = null
+        _snapshot.value = LiveWorkoutSnapshot(
+            sportType = current.sportType,
+            autoSwitchEnabled = current.autoSwitchEnabled,
+            gpsAccuracyMeters = current.gpsAccuracyMeters,
+            gpsReady = current.gpsReady
+        )
+    }
+
     @SuppressLint("MissingPermission")
-    fun startWorkout(sportType: SportType, autoSwitch: Boolean) {
+    private fun beginActiveTracking(sportType: SportType, autoSwitch: Boolean) {
         val now = System.currentTimeMillis()
         gpsProcessor.reset()
         lastGpsUpdateMillis = 0L
         lastMotionMillis = now
         lowActivitySeconds = 0
         consecutiveMotionSamples = 0
+        continuousAutoPauseSeconds = 0L
+        _longAutoPauseTriggered.value = false
         completedSplits.clear()
 
         _snapshot.value = LiveWorkoutSnapshot(
             sportType = sportType,
             state = WorkoutState.RUNNING,
+            countdownRemainingSeconds = 0,
             autoSwitchEnabled = autoSwitch,
             lockModeEnabled = false,
             startTimeMillis = now,
@@ -171,6 +235,11 @@ class WorkoutTrackerEngine private constructor(private val appContext: Context) 
         ensureLocationUpdatesActive()
         startSensors()
         startTimer()
+        voiceCoach.speakStart(
+            sportType,
+            settingsStore.language.value,
+            settingsStore.voiceCoachEnabled.value
+        )
     }
 
     fun pauseManual() {
@@ -185,16 +254,27 @@ class WorkoutTrackerEngine private constructor(private val appContext: Context) 
         val current = _snapshot.value
         if (current.lockModeEnabled && current.state != WorkoutState.PAUSED_MANUAL) return
         if (current.state == WorkoutState.PAUSED_MANUAL || current.state == WorkoutState.PAUSED_AUTO) {
-            gpsProcessor.clearAnchor() // avoid jump across pause gap
+            gpsProcessor.clearAnchor()
             lastMotionMillis = System.currentTimeMillis()
             lowActivitySeconds = 0
+            continuousAutoPauseSeconds = 0L
+            _longAutoPauseTriggered.value = false
             _snapshot.update { it.copy(state = WorkoutState.RUNNING) }
         }
     }
 
     fun finishWorkout(): WorkoutSession? {
+        countdownJob?.cancel()
+        countdownJob = null
         val current = _snapshot.value
-        if (current.state == WorkoutState.IDLE) return null
+        if (current.state == WorkoutState.IDLE || current.state == WorkoutState.COUNTDOWN) {
+            _snapshot.value = LiveWorkoutSnapshot(
+                sportType = current.sportType,
+                gpsAccuracyMeters = current.gpsAccuracyMeters,
+                gpsReady = current.gpsReady
+            )
+            return null
+        }
 
         timerJob?.cancel()
         timerJob = null
@@ -225,7 +305,11 @@ class WorkoutTrackerEngine private constructor(private val appContext: Context) 
 
         val funFact = FunFactProvider.generate(current.distanceMeters)
         val session = WorkoutSession(
-            title = Formatters.defaultSessionTitle(current.sportType, current.startTimeMillis),
+            title = Formatters.defaultSessionTitle(
+                current.sportType,
+                current.startTimeMillis,
+                settingsStore.language.value
+            ),
             sportType = current.sportType,
             startTimeMillis = current.startTimeMillis,
             endTimeMillis = endMillis,
@@ -240,6 +324,7 @@ class WorkoutTrackerEngine private constructor(private val appContext: Context) 
         )
 
         val insertedId = dbHelper.insertSession(session)
+        _longAutoPauseTriggered.value = false
         _snapshot.value = LiveWorkoutSnapshot(
             sportType = current.sportType,
             gpsAccuracyMeters = current.gpsAccuracyMeters,
@@ -303,51 +388,54 @@ class WorkoutTrackerEngine private constructor(private val appContext: Context) 
 
     private fun onTimerTick() {
         val current = _snapshot.value
-        if (current.state == WorkoutState.IDLE) return
+        if (current.state == WorkoutState.IDLE || current.state == WorkoutState.COUNTDOWN) return
 
         val now = System.currentTimeMillis()
         val elapsed = ((now - current.startTimeMillis) / 1000L).coerceAtLeast(0L)
-        val sensitivity = settingsStore.sensitivity.value
-        val speedThreshold = if (current.sportType == SportType.CYCLING) 3.5 else 2.0
+        val decision = AutoSwitchEvaluator.evaluate(
+            currentState = current.state,
+            sportType = current.sportType,
+            autoSwitchEnabled = current.autoSwitchEnabled,
+            lockModeEnabled = current.lockModeEnabled,
+            sensitivity = settingsStore.sensitivity.value,
+            elapsedSeconds = elapsed,
+            currentSpeedKmh = current.currentSpeedKmh,
+            millisSinceGps = if (lastGpsUpdateMillis > 0L) now - lastGpsUpdateMillis else Long.MAX_VALUE,
+            millisSinceMotion = now - lastMotionMillis,
+            consecutiveMotionSamples = consecutiveMotionSamples,
+            lowActivitySeconds = lowActivitySeconds
+        )
+        lowActivitySeconds = decision.nextLowActivitySeconds
 
-        val gpsFresh = (now - lastGpsUpdateMillis) <= 8000L
-        val isGpsMoving = gpsFresh && current.currentSpeedKmh >= speedThreshold
-        val isSensorMoving = (now - lastMotionMillis) <= (sensitivity.pauseDelaySeconds * 1000L)
+        val lang = settingsStore.language.value
+        val voiceEnabled = settingsStore.voiceCoachEnabled.value
 
-        var nextState = current.state
-        var nextSpeed = current.currentSpeedKmh
-
-        if (current.autoSwitchEnabled || current.lockModeEnabled) {
-            when (current.state) {
-                WorkoutState.RUNNING -> {
-                    if (!isGpsMoving && !isSensorMoving) {
-                        lowActivitySeconds++
-                        if (lowActivitySeconds >= sensitivity.pauseDelaySeconds) {
-                            nextState = WorkoutState.PAUSED_AUTO
-                            nextSpeed = 0.0
-                        }
-                    } else {
-                        lowActivitySeconds = 0
-                    }
-                }
-                WorkoutState.PAUSED_AUTO -> {
-                    if (isGpsMoving || (consecutiveMotionSamples >= 3)) {
-                        nextState = WorkoutState.RUNNING
-                        lowActivitySeconds = 0
-                    }
-                }
-                else -> Unit
-            }
+        if (decision.triggeredAutoPause) {
+            voiceCoach.speakAutoPause(lang, voiceEnabled)
+        } else if (decision.triggeredAutoResume) {
+            voiceCoach.speakAutoResume(lang, voiceEnabled)
+            continuousAutoPauseSeconds = 0L
+            _longAutoPauseTriggered.value = false
         }
 
-        val nextMoving = if (nextState == WorkoutState.RUNNING) current.movingSeconds + 1L else current.movingSeconds
+        if (decision.nextState == WorkoutState.PAUSED_AUTO) {
+            continuousAutoPauseSeconds++
+            if (continuousAutoPauseSeconds >= 900L && !_longAutoPauseTriggered.value) {
+                _longAutoPauseTriggered.value = true
+            }
+        } else if (decision.nextState == WorkoutState.RUNNING) {
+            continuousAutoPauseSeconds = 0L
+        }
+
+        val nextSpeed = if (decision.nextState == WorkoutState.PAUSED_AUTO) 0.0 else current.currentSpeedKmh
+        val nextMoving = if (decision.nextState == WorkoutState.RUNNING) current.movingSeconds + 1L else current.movingSeconds
         val nextAvg = if (nextMoving > 0) {
             (current.distanceMeters / 1000.0) / (nextMoving / 3600.0)
         } else 0.0
 
         _snapshot.update {
             it.copy(
-                state = nextState,
+                state = decision.nextState,
                 movingSeconds = nextMoving,
                 elapsedSeconds = elapsed,
                 currentSpeedKmh = nextSpeed,
@@ -391,7 +479,17 @@ class WorkoutTrackerEngine private constructor(private val appContext: Context) 
         }
 
         if (update.addedDistanceMeters > 0.0) {
-            completedSplits.addAll(update.newSplits)
+            if (update.newSplits.isNotEmpty()) {
+                completedSplits.addAll(update.newSplits)
+                val latestSplit = update.newSplits.last()
+                voiceCoach.speakKmSplit(
+                    split = latestSplit,
+                    maxSpeedKmh = update.maxSpeedKmh,
+                    sportType = current.sportType,
+                    lang = settingsStore.language.value,
+                    enabled = settingsStore.voiceCoachEnabled.value
+                )
+            }
             _snapshot.update {
                 it.copy(
                     distanceMeters = update.totalDistanceMeters,

@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -14,7 +15,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DirectionsBike
+import androidx.compose.material.icons.automirrored.rounded.DirectionsBike
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
@@ -35,8 +36,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import com.belajar.spoint.data.AppStringsProvider
 import com.belajar.spoint.data.SettingsStore
 import com.belajar.spoint.data.WorkoutDatabaseHelper
+import com.belajar.spoint.model.AppLanguage
 import com.belajar.spoint.model.WorkoutSession
 import com.belajar.spoint.model.WorkoutState
 import com.belajar.spoint.tracking.WorkoutForegroundService
@@ -70,6 +73,10 @@ private fun SpointApp() {
     val snapshot by engine.snapshot.collectAsState()
     val themeMode by settingsStore.themeMode.collectAsState()
     val sensitivity by settingsStore.sensitivity.collectAsState()
+    val language by settingsStore.language.collectAsState()
+    val voiceCoachEnabled by settingsStore.voiceCoachEnabled.collectAsState()
+    val countdownSeconds by settingsStore.countdownSeconds.collectAsState()
+    val strings = remember(language) { AppStringsProvider.get(language) }
 
     var selectedTab by remember { mutableIntStateOf(0) }
     var activeSummary by remember { mutableStateOf<WorkoutSession?>(null) }
@@ -109,6 +116,46 @@ private fun SpointApp() {
     ) { success ->
         if (success && pendingCameraUri != null) {
             overlayPhotoUri = pendingCameraUri
+        }
+    }
+
+    val exportJsonLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                val json = dbHelper.exportAllToJson()
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(json.toByteArray(Charsets.UTF_8))
+                }
+            }.onSuccess {
+                val msg = if (language == AppLanguage.INDONESIAN)
+                    "Riwayat berhasil diekspor (${sessions.size} sesi)"
+                else "History exported (${sessions.size} sessions)"
+                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            }.onFailure {
+                Toast.makeText(context, "Export failed", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    val importJsonLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                val json = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: ""
+                dbHelper.importFromJson(json)
+            }.onSuccess { count ->
+                sessions = dbHelper.getAllSessions()
+                val msg = if (language == AppLanguage.INDONESIAN)
+                    "Berhasil mengimpor $count sesi baru"
+                else "Imported $count new sessions"
+                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            }.onFailure {
+                Toast.makeText(context, "Invalid backup file", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -161,14 +208,16 @@ private fun SpointApp() {
         permissionLauncher.launch(perms.toTypedArray())
     }
 
-    // Fix Android gesture/button back on detail summary & guard active workout
     BackHandler(enabled = activeSummary != null && overlayPhotoUri == null) {
         activeSummary = null
         sessions = dbHelper.getAllSessions()
     }
 
     BackHandler(enabled = activeSummary == null && snapshot.state != WorkoutState.IDLE) {
-        // Prevent accidental exit via edge-swipe gesture while workout is active
+        if (snapshot.state == WorkoutState.COUNTDOWN) {
+            engine.cancelCountdown()
+            WorkoutForegroundService.stop(context)
+        }
     }
 
     LaunchedEffect(hasLocationPermission) {
@@ -195,8 +244,8 @@ private fun SpointApp() {
                         NavigationBarItem(
                             selected = selectedTab == 0,
                             onClick = { selectedTab = 0 },
-                            icon = { Icon(Icons.Rounded.DirectionsBike, contentDescription = null) },
-                            label = { Text("Olahraga") }
+                            icon = { Icon(Icons.AutoMirrored.Rounded.DirectionsBike, contentDescription = null) },
+                            label = { Text(strings.tabWorkout) }
                         )
                         NavigationBarItem(
                             selected = selectedTab == 1,
@@ -205,13 +254,13 @@ private fun SpointApp() {
                                 selectedTab = 1
                             },
                             icon = { Icon(Icons.Rounded.History, contentDescription = null) },
-                            label = { Text("Riwayat") }
+                            label = { Text(strings.tabHistory) }
                         )
                         NavigationBarItem(
                             selected = selectedTab == 2,
                             onClick = { selectedTab = 2 },
                             icon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
-                            label = { Text("Pengaturan") }
+                            label = { Text(strings.tabSettings) }
                         )
                     }
                 }
@@ -224,6 +273,8 @@ private fun SpointApp() {
                 PhotoOverlayEditorScreen(
                     session = currentSummary,
                     photoUri = currentOverlayUri,
+                    strings = strings,
+                    language = language,
                     onPickGallery = { openGalleryPicker() },
                     onTakeCamera = { openCameraWithPermission() },
                     onBack = { overlayPhotoUri = null },
@@ -241,6 +292,14 @@ private fun SpointApp() {
                     onShareCard = {
                         ShareCardRenderer.shareSessionCard(context, currentSummary)
                     },
+                    onSaveCardToGallery = {
+                        val saved = ShareCardRenderer.saveSessionCardToGallery(context, currentSummary)
+                        Toast.makeText(
+                            context,
+                            if (saved) strings.savedToGalleryMsg else strings.saveFailedMsg,
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    },
                     onSharePhotoGallery = { openGalleryPicker() },
                     onSharePhotoCamera = { openCameraWithPermission() },
                     onClose = {
@@ -253,14 +312,25 @@ private fun SpointApp() {
                 when (selectedTab) {
                     0 -> TrackScreen(
                         snapshot = snapshot,
+                        strings = strings,
+                        language = language,
+                        voiceCoachEnabled = voiceCoachEnabled,
+                        countdownSeconds = countdownSeconds,
                         hasLocationPermission = hasLocationPermission,
                         onRequestPermission = { requestRequiredPermissions() },
                         onSelectSport = { engine.selectSportType(it) },
                         onToggleAutoSwitch = { engine.setAutoSwitchEnabled(it) },
+                        onToggleVoiceCoach = { settingsStore.setVoiceCoachEnabled(it) },
+                        onSelectCountdown = { settingsStore.setCountdownSeconds(it) },
                         onToggleLockMode = { engine.setLockModeEnabled(it) },
                         onStartWorkout = {
                             WorkoutForegroundService.start(context)
-                            engine.startWorkout(snapshot.sportType, snapshot.autoSwitchEnabled)
+                            engine.startWorkout(snapshot.sportType, snapshot.autoSwitchEnabled, countdownSeconds)
+                        },
+                        onSkipCountdown = { engine.skipCountdown() },
+                        onCancelCountdown = {
+                            engine.cancelCountdown()
+                            WorkoutForegroundService.stop(context)
                         },
                         onPauseManual = { engine.pauseManual() },
                         onResumeManual = { engine.resumeManual() },
@@ -276,6 +346,7 @@ private fun SpointApp() {
                     )
                     1 -> HistoryScreen(
                         sessions = sessions,
+                        strings = strings,
                         onSelectSession = { activeSummary = it },
                         onDeleteSession = { id ->
                             dbHelper.deleteSession(id)
@@ -284,10 +355,21 @@ private fun SpointApp() {
                         modifier = Modifier.padding(innerPadding)
                     )
                     2 -> SettingsScreen(
+                        strings = strings,
+                        language = language,
                         themeMode = themeMode,
                         sensitivity = sensitivity,
+                        voiceCoachEnabled = voiceCoachEnabled,
+                        onSelectLanguage = { settingsStore.setLanguage(it) },
                         onSelectTheme = { settingsStore.setThemeMode(it) },
                         onSelectSensitivity = { settingsStore.setSensitivity(it) },
+                        onToggleVoiceCoach = { settingsStore.setVoiceCoachEnabled(it) },
+                        onExportHistory = {
+                            exportJsonLauncher.launch("spoint_backup_${System.currentTimeMillis()}.json")
+                        },
+                        onImportHistory = {
+                            importJsonLauncher.launch(arrayOf("application/json", "*/*"))
+                        },
                         modifier = Modifier.padding(innerPadding)
                     )
                 }

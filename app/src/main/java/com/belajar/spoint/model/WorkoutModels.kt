@@ -1,32 +1,44 @@
 package com.belajar.spoint.model
 
-enum class SportType(val label: String) {
-    CYCLING("Bersepeda"),
-    RUNNING("Berlari")
+enum class SportType(val labelId: String, val labelEn: String) {
+    CYCLING("Bersepeda", "Cycling"),
+    RUNNING("Berlari", "Running"),
+    WALKING("Jalan Kaki", "Walking");
+
+    fun label(lang: AppLanguage): String = when (lang) {
+        AppLanguage.INDONESIAN -> labelId
+        AppLanguage.ENGLISH -> labelEn
+    }
+
+    val label: String get() = labelId
+}
+
+enum class AppLanguage(val displayName: String, val code: String) {
+    INDONESIAN("Indonesia", "id"),
+    ENGLISH("English", "en")
 }
 
 enum class WorkoutState {
     IDLE,
+    COUNTDOWN,
     RUNNING,
     PAUSED_MANUAL,
     PAUSED_AUTO
 }
 
-enum class ThemeMode(val label: String) {
-    SYSTEM("Ikuti Sistem"),
-    LIGHT("Mode Terang"),
-    DARK("Mode Gelap")
+enum class ThemeMode {
+    SYSTEM,
+    LIGHT,
+    DARK
 }
 
 enum class AutoSwitchSensitivity(
-    val label: String,
-    val description: String,
     val pauseDelaySeconds: Int,
     val accelThreshold: Float
 ) {
-    SENSITIVE("Sensitif", "Cepat auto-pause saat berhenti sebentar", 3, 0.7f),
-    NORMAL("Normal", "Seimbang untuk lari dan bersepeda", 4, 1.0f),
-    RELAXED("Santai", "Toleransi lebih lama sebelum auto-pause", 7, 1.3f)
+    SENSITIVE(3, 0.7f),
+    NORMAL(4, 1.0f),
+    RELAXED(7, 1.3f)
 }
 
 data class KmSplit(
@@ -53,9 +65,18 @@ data class WorkoutSession(
     val funFactCategory: String
 )
 
+data class PersonalBests(
+    val totalSessions: Int = 0,
+    val totalDistanceMeters: Double = 0.0,
+    val maxDistanceMeters: Double = 0.0,
+    val maxSpeedKmh: Double = 0.0,
+    val fastestKmSeconds: Long? = null
+)
+
 data class LiveWorkoutSnapshot(
     val sportType: SportType = SportType.CYCLING,
     val state: WorkoutState = WorkoutState.IDLE,
+    val countdownRemainingSeconds: Int = 0,
     val autoSwitchEnabled: Boolean = true,
     val lockModeEnabled: Boolean = false,
     val startTimeMillis: Long = 0L,

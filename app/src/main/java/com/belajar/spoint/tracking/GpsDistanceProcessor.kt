@@ -82,7 +82,11 @@ class GpsDistanceProcessor {
             sample.latitude, sample.longitude
         )
         val deltaSeconds = ((sample.timeMillis - prev.timeMillis) / 1000.0).coerceAtLeast(0.5)
-        val maxRealisticKmh = if (sportType == SportType.CYCLING) 90.0 else 38.0
+        val maxRealisticKmh = when (sportType) {
+            SportType.CYCLING -> 90.0
+            SportType.RUNNING -> 38.0
+            SportType.WALKING -> 16.0
+        }
         val impliedKmh = (deltaMeters / 1000.0) / (deltaSeconds / 3600.0)
 
         if (deltaMeters < 1.2) {

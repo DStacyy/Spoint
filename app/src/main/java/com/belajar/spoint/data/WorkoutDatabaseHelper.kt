@@ -71,6 +71,77 @@ class WorkoutDatabaseHelper(context: Context) :
         writableDatabase.delete(TABLE_SESSIONS, "$COL_ID = ?", arrayOf(id.toString()))
     }
 
+    fun exportAllToJson(): String {
+        val sessions = getAllSessions()
+        val root = JSONObject()
+        root.put("app", "Spoint")
+        root.put("version", 1)
+        root.put("exportedAtMillis", System.currentTimeMillis())
+
+        val arr = JSONArray()
+        sessions.forEach { s ->
+            arr.put(
+                JSONObject().apply {
+                    put("title", s.title)
+                    put("sportType", s.sportType.name)
+                    put("startTimeMillis", s.startTimeMillis)
+                    put("endTimeMillis", s.endTimeMillis)
+                    put("movingSeconds", s.movingSeconds)
+                    put("elapsedSeconds", s.elapsedSeconds)
+                    put("distanceMeters", s.distanceMeters)
+                    put("avgSpeedKmh", s.avgSpeedKmh)
+                    put("maxSpeedKmh", s.maxSpeedKmh)
+                    put("splits", JSONArray(encodeSplits(s.splits)))
+                    put("funFactText", s.funFactText)
+                    put("funFactCategory", s.funFactCategory)
+                }
+            )
+        }
+        root.put("sessions", arr)
+        return root.toString(2)
+    }
+
+    fun importFromJson(jsonString: String): Int {
+        val existingKeys = getAllSessions()
+            .map { "${it.startTimeMillis}_${it.sportType.name}" }
+            .toHashSet()
+
+        val root = JSONObject(jsonString)
+        val arr = root.optJSONArray("sessions") ?: return 0
+        var imported = 0
+
+        for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            val sportRaw = obj.optString("sportType", SportType.RUNNING.name)
+            val sport = runCatching { SportType.valueOf(sportRaw) }.getOrDefault(SportType.RUNNING)
+            val startMillis = obj.optLong("startTimeMillis", 0L)
+            if (startMillis <= 0L) continue
+
+            val key = "${startMillis}_${sport.name}"
+            if (key in existingKeys) continue
+
+            val splitsArr = obj.optJSONArray("splits")?.toString() ?: "[]"
+            val session = WorkoutSession(
+                title = obj.optString("title", Formatters.defaultSessionTitle(sport, startMillis)),
+                sportType = sport,
+                startTimeMillis = startMillis,
+                endTimeMillis = obj.optLong("endTimeMillis", startMillis),
+                movingSeconds = obj.optLong("movingSeconds", 0L),
+                elapsedSeconds = obj.optLong("elapsedSeconds", 0L),
+                distanceMeters = obj.optDouble("distanceMeters", 0.0),
+                avgSpeedKmh = obj.optDouble("avgSpeedKmh", 0.0),
+                maxSpeedKmh = obj.optDouble("maxSpeedKmh", 0.0),
+                splits = decodeSplits(splitsArr),
+                funFactText = obj.optString("funFactText", ""),
+                funFactCategory = obj.optString("funFactCategory", "track")
+            )
+            insertSession(session)
+            existingKeys.add(key)
+            imported++
+        }
+        return imported
+    }
+
     fun getAllSessions(): List<WorkoutSession> {
         val list = mutableListOf<WorkoutSession>()
         val db = readableDatabase

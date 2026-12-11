@@ -65,24 +65,27 @@ object PhotoOverlayRenderer {
         }.getOrDefault(0f)
     }
 
-    fun renderAndShare(
+    fun renderToBitmap(
         context: Context,
         sourceBitmap: Bitmap,
         session: WorkoutSession,
-        preset: OverlayStylePreset,
+        textColorArgb: Int,
+        backdropStyle: OverlayBackdropStyle,
+        overlayScale: Float,
         normalizedCenterX: Float,
         normalizedCenterY: Float
-    ) {
+    ): Bitmap {
         val outBitmap = sourceBitmap.copy(Bitmap.Config.ARGB_8888, true)
         val canvas = Canvas(outBitmap)
 
         val w = outBitmap.width.toFloat()
         val h = outBitmap.height.toFloat()
         val minDim = minOf(w, h)
-        val scale = minDim / 1080f
+        val safeScale = OverlayGeometry.clampScale(overlayScale)
+        val scale = (minDim / 1080f) * safeScale
 
-        val boxWidth = w * 0.84f
-        val boxHeight = 250f * scale
+        val boxWidth = (w * 0.72f * safeScale).coerceAtMost(w * 0.94f)
+        val boxHeight = 230f * scale
         val (cxNorm, cyNorm) = OverlayGeometry.clampCenter(
             normalizedCenterX,
             normalizedCenterY,
@@ -96,93 +99,89 @@ object PhotoOverlayRenderer {
         val top = centerY - boxHeight / 2f
         val right = centerX + boxWidth / 2f
         val bottom = centerY + boxHeight / 2f
+        val rect = RectF(left, top, right, bottom)
+        val corner = 26f * scale
 
-        preset.backdropColorArgb?.let { bgColor ->
-            val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bgColor }
-            canvas.drawRoundRect(RectF(left, top, right, bottom), 28f * scale, 28f * scale, bgPaint)
+        when (backdropStyle) {
+            OverlayBackdropStyle.TRANSPARENT -> Unit
+            OverlayBackdropStyle.DARK_FROSTED -> {
+                val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x99141A16.toInt() }
+                canvas.drawRoundRect(rect, corner, corner, bgPaint)
+            }
+            OverlayBackdropStyle.LIGHT_FROSTED -> {
+                val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xB8FFFFFF.toInt() }
+                canvas.drawRoundRect(rect, corner, corner, bgPaint)
+            }
+            OverlayBackdropStyle.OUTLINE -> {
+                val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = textColorArgb
+                    style = Paint.Style.STROKE
+                    strokeWidth = 4f * scale
+                    alpha = 210
+                }
+                canvas.drawRoundRect(rect, corner, corner, strokePaint)
+            }
         }
+
+        val useShadow = backdropStyle == OverlayBackdropStyle.TRANSPARENT ||
+            backdropStyle == OverlayBackdropStyle.OUTLINE
+        val shadowColor = if (textColorArgb == 0xFF141816.toInt()) 0x66FFFFFF.toInt() else 0x88000000.toInt()
 
         val headerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = preset.textColorArgb
-            textSize = 26f * scale
+            color = textColorArgb
+            textSize = 24f * scale
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            preset.shadowColorArgb?.let { setShadowLayer(6f * scale, 0f, 2f * scale, it) }
+            if (useShadow) setShadowLayer(6f * scale, 0f, 2f * scale, shadowColor)
         }
         val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = preset.textColorArgb
+            color = textColorArgb
             alpha = 215
-            textSize = 23f * scale
-            preset.shadowColorArgb?.let { setShadowLayer(5f * scale, 0f, 2f * scale, it) }
+            textSize = 21f * scale
+            if (useShadow) setShadowLayer(5f * scale, 0f, 2f * scale, shadowColor)
         }
         val valuePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = preset.textColorArgb
-            textSize = 44f * scale
+            color = textColorArgb
+            textSize = 40f * scale
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            preset.shadowColorArgb?.let { setShadowLayer(8f * scale, 0f, 2f * scale, it) }
+            if (useShadow) setShadowLayer(8f * scale, 0f, 2f * scale, shadowColor)
         }
 
-        val padX = 30f * scale
-        val headerY = top + 46f * scale
-        val sportIconRes = if (session.sportType == SportType.CYCLING) {
-            R.drawable.ic_sport_bike
-        } else {
-            R.drawable.ic_sport_run
+        val padX = 28f * scale
+        val headerY = top + 44f * scale
+        val sportIconRes = when (session.sportType) {
+            SportType.CYCLING -> R.drawable.ic_sport_bike
+            SportType.RUNNING -> R.drawable.ic_sport_run
+            SportType.WALKING -> R.drawable.ic_sport_walk
         }
         drawTintedIcon(
             context, canvas, sportIconRes,
             left = (left + padX).toInt(),
-            top = (headerY - 26f * scale).toInt(),
-            sizePx = (30f * scale).toInt(),
-            tintColor = preset.textColorArgb
+            top = (headerY - 24f * scale).toInt(),
+            sizePx = (28f * scale).toInt(),
+            tintColor = textColorArgb
         )
         canvas.drawText(
             "SPOINT • ${session.sportType.label.uppercase()}",
-            left + padX + 40f * scale,
+            left + padX + 36f * scale,
             headerY,
             headerPaint
         )
 
-        // 3 clean metrics evenly spaced
         val colWidth = (boxWidth - padX * 2f) / 3f
-        val labelY = top + 122f * scale
-        val valueY = top + 186f * scale
-        val iconSize = (24f * scale).toInt()
+        val labelY = top + 114f * scale
+        val valueY = top + 174f * scale
+        val iconSize = (22f * scale).toInt()
 
-        // Col 1: Jarak
         drawStatCol(
-            context = context,
-            canvas = canvas,
-            iconRes = R.drawable.ic_stat_location,
-            label = "Jarak",
-            value = "${Formatters.formatDistanceKm(session.distanceMeters)} km",
-            x = left + padX,
-            labelY = labelY,
-            valueY = valueY,
-            iconSize = iconSize,
-            scale = scale,
-            tint = preset.textColorArgb,
-            labelPaint = labelPaint,
-            valuePaint = valuePaint
+            context, canvas, R.drawable.ic_stat_location,
+            "Jarak", "${Formatters.formatDistanceKm(session.distanceMeters)} km",
+            left + padX, labelY, valueY, iconSize, scale, textColorArgb, labelPaint, valuePaint
         )
-
-        // Col 2: Waktu
         drawStatCol(
-            context = context,
-            canvas = canvas,
-            iconRes = R.drawable.ic_stat_timer,
-            label = "Waktu",
-            value = Formatters.formatDurationReadable(session.movingSeconds),
-            x = left + padX + colWidth,
-            labelY = labelY,
-            valueY = valueY,
-            iconSize = iconSize,
-            scale = scale,
-            tint = preset.textColorArgb,
-            labelPaint = labelPaint,
-            valuePaint = valuePaint
+            context, canvas, R.drawable.ic_stat_timer,
+            "Waktu", Formatters.formatDurationReadable(session.movingSeconds),
+            left + padX + colWidth, labelY, valueY, iconSize, scale, textColorArgb, labelPaint, valuePaint
         )
-
-        // Col 3: Speed / Pace
         val avgLabel = if (session.sportType == SportType.CYCLING) "Avg Speed" else "Avg Pace"
         val avgVal = if (session.sportType == SportType.CYCLING) {
             "${Formatters.formatSpeedKmh(session.avgSpeedKmh)} km/j"
@@ -190,19 +189,27 @@ object PhotoOverlayRenderer {
             "${Formatters.formatPace(Formatters.speedToPaceSeconds(session.avgSpeedKmh))} /km"
         }
         drawStatCol(
-            context = context,
-            canvas = canvas,
-            iconRes = R.drawable.ic_stat_speed,
-            label = avgLabel,
-            value = avgVal,
-            x = left + padX + colWidth * 2f,
-            labelY = labelY,
-            valueY = valueY,
-            iconSize = iconSize,
-            scale = scale,
-            tint = preset.textColorArgb,
-            labelPaint = labelPaint,
-            valuePaint = valuePaint
+            context, canvas, R.drawable.ic_stat_speed,
+            avgLabel, avgVal,
+            left + padX + colWidth * 2f, labelY, valueY, iconSize, scale, textColorArgb, labelPaint, valuePaint
+        )
+
+        return outBitmap
+    }
+
+    fun renderAndShare(
+        context: Context,
+        sourceBitmap: Bitmap,
+        session: WorkoutSession,
+        textColorArgb: Int,
+        backdropStyle: OverlayBackdropStyle,
+        overlayScale: Float,
+        normalizedCenterX: Float,
+        normalizedCenterY: Float
+    ) {
+        val outBitmap = renderToBitmap(
+            context, sourceBitmap, session, textColorArgb,
+            backdropStyle, overlayScale, normalizedCenterX, normalizedCenterY
         )
 
         val dir = File(context.cacheDir, "shared").apply { mkdirs() }
@@ -226,6 +233,29 @@ object PhotoOverlayRenderer {
         context.startActivity(Intent.createChooser(shareIntent, "Bagikan Foto Overlay"))
     }
 
+    fun saveToGallery(
+        context: Context,
+        sourceBitmap: Bitmap,
+        session: WorkoutSession,
+        textColorArgb: Int,
+        backdropStyle: OverlayBackdropStyle,
+        overlayScale: Float,
+        normalizedCenterX: Float,
+        normalizedCenterY: Float
+    ): Boolean {
+        val outBitmap = renderToBitmap(
+            context, sourceBitmap, session, textColorArgb,
+            backdropStyle, overlayScale, normalizedCenterX, normalizedCenterY
+        )
+        val ok = GallerySaver.savePngToGallery(
+            context,
+            outBitmap,
+            "Spoint_Overlay_${session.id}_${System.currentTimeMillis()}"
+        )
+        outBitmap.recycle()
+        return ok
+    }
+
     private fun drawStatCol(
         context: Context,
         canvas: Canvas,
@@ -242,11 +272,9 @@ object PhotoOverlayRenderer {
         valuePaint: TextPaint
     ) {
         drawTintedIcon(
-            context,
-            canvas,
-            iconRes,
+            context, canvas, iconRes,
             left = x.toInt(),
-            top = (labelY - 21f * scale).toInt(),
+            top = (labelY - 20f * scale).toInt(),
             sizePx = iconSize,
             tintColor = tint
         )

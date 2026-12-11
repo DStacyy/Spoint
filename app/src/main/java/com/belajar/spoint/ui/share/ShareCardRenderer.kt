@@ -50,6 +50,17 @@ object ShareCardRenderer {
         context.startActivity(Intent.createChooser(shareIntent, "Bagikan Kartu Ringkasan"))
     }
 
+    fun saveSessionCardToGallery(context: Context, session: WorkoutSession): Boolean {
+        val bitmap = renderBitmap(context, session)
+        val ok = GallerySaver.savePngToGallery(
+            context,
+            bitmap,
+            "Spoint_${session.id}_${System.currentTimeMillis()}"
+        )
+        bitmap.recycle()
+        return ok
+    }
+
     private fun drawVectorIcon(
         context: Context,
         canvas: Canvas,
@@ -113,10 +124,10 @@ object ShareCardRenderer {
         // Sport type badge + icon on top right
         val sportLabel = session.sportType.label.uppercase()
         val sportTextWidth = brandPaint.measureText(sportLabel)
-        val sportIconRes = if (session.sportType == SportType.CYCLING) {
-            R.drawable.ic_sport_bike
-        } else {
-            R.drawable.ic_sport_run
+        val sportIconRes = when (session.sportType) {
+            SportType.CYCLING -> R.drawable.ic_sport_bike
+            SportType.RUNNING -> R.drawable.ic_sport_run
+            SportType.WALKING -> R.drawable.ic_sport_walk
         }
         drawVectorIcon(
             context, canvas, sportIconRes,
@@ -182,7 +193,7 @@ object ShareCardRenderer {
 
                 val valText = when (session.sportType) {
                     SportType.CYCLING -> "${Formatters.formatSpeedKmh(split.avgSpeedKmh)} km/j"
-                    SportType.RUNNING -> "${Formatters.formatPace(split.paceSecondsPerKm)} /km"
+                    SportType.RUNNING, SportType.WALKING -> "${Formatters.formatPace(split.paceSecondsPerKm)} /km"
                 }
                 canvas.drawText(valText, trackRight + 20f, y + 32f, subPaint)
                 y += 62f

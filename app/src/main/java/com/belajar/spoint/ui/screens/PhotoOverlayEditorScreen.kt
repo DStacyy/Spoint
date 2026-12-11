@@ -2,12 +2,15 @@ package com.belajar.spoint.ui.screens
 
 import android.graphics.Bitmap
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -22,16 +25,20 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.DirectionsBike
+import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
+import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.rounded.CameraAlt
-import androidx.compose.material.icons.rounded.DirectionsBike
-import androidx.compose.material.icons.rounded.DirectionsRun
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
@@ -39,6 +46,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -66,10 +74,13 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.belajar.spoint.data.Formatters
+import com.belajar.spoint.data.SpointStrings
+import com.belajar.spoint.model.AppLanguage
 import com.belajar.spoint.model.SportType
 import com.belajar.spoint.model.WorkoutSession
+import com.belajar.spoint.ui.share.OverlayBackdropStyle
 import com.belajar.spoint.ui.share.OverlayGeometry
-import com.belajar.spoint.ui.share.OverlayStylePreset
+import com.belajar.spoint.ui.share.OverlayPalette
 import com.belajar.spoint.ui.share.PhotoOverlayRenderer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -79,6 +90,8 @@ import kotlin.math.roundToInt
 fun PhotoOverlayEditorScreen(
     session: WorkoutSession,
     photoUri: Uri,
+    strings: SpointStrings,
+    language: AppLanguage,
     onPickGallery: () -> Unit,
     onTakeCamera: () -> Unit,
     onBack: () -> Unit,
@@ -93,7 +106,9 @@ fun PhotoOverlayEditorScreen(
         }
     }
 
-    var preset by remember { mutableStateOf(OverlayStylePreset.WHITE_CLEAN) }
+    var selectedColor by remember { mutableStateOf(OverlayPalette.colors.first()) }
+    var backdropStyle by remember { mutableStateOf(OverlayBackdropStyle.TRANSPARENT) }
+    var overlayScale by remember { mutableFloatStateOf(1.0f) }
     var centerX by remember { mutableFloatStateOf(0.5f) }
     var centerY by remember { mutableFloatStateOf(0.78f) }
 
@@ -113,24 +128,31 @@ fun PhotoOverlayEditorScreen(
             IconButton(onClick = onBack) {
                 Icon(
                     Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Kembali",
+                    contentDescription = "Back",
                     tint = Color.White
                 )
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = "Overlay Foto",
+                    text = strings.overlayTitle,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = Color.White
                 )
                 Text(
-                    text = "Geser statistik • Ketuk lingkaran warna",
+                    text = strings.overlayHint,
                     style = MaterialTheme.typography.labelSmall,
                     color = Color.White.copy(alpha = 0.7f)
                 )
             }
-            Spacer(modifier = Modifier.size(48.dp))
+            Row {
+                IconButton(onClick = onPickGallery) {
+                    Icon(Icons.Rounded.PhotoLibrary, contentDescription = "Galeri", tint = Color.White)
+                }
+                IconButton(onClick = onTakeCamera) {
+                    Icon(Icons.Rounded.CameraAlt, contentDescription = "Kamera", tint = Color.White)
+                }
+            }
         }
 
         // Photo Canvas Area (preserves original photo aspect ratio)
@@ -138,7 +160,7 @@ fun PhotoOverlayEditorScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = 6.dp),
             contentAlignment = Alignment.Center
         ) {
             val loadedBitmap = bitmapState
@@ -155,13 +177,13 @@ fun PhotoOverlayEditorScreen(
                 ) {
                     val containerWidthPx = with(LocalDensity.current) { maxWidth.toPx() }
                     val containerHeightPx = with(LocalDensity.current) { maxHeight.toPx() }
-                    val boxWidthDp = maxWidth * 0.84f
-                    val boxWidthPx = containerWidthPx * 0.84f
-                    val boxHeightPx = with(LocalDensity.current) { 96.dp.toPx() }
+                    val boxWidthDp = (maxWidth * 0.72f * overlayScale).coerceAtMost(maxWidth * 0.94f)
+                    val boxWidthPx = with(LocalDensity.current) { boxWidthDp.toPx() }
+                    val boxHeightPx = with(LocalDensity.current) { (88.dp * overlayScale).toPx() }
 
                     Image(
                         bitmap = loadedBitmap.asImageBitmap(),
-                        contentDescription = "Foto olahraga",
+                        contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -175,23 +197,40 @@ fun PhotoOverlayEditorScreen(
                     val offsetX = (clampedX * containerWidthPx - boxWidthPx / 2f).roundToInt()
                     val offsetY = (clampedY * containerHeightPx - boxHeightPx / 2f).roundToInt()
 
-                    val textColor = Color(preset.textColorArgb)
-                    val bgColor = preset.backdropColorArgb?.let { Color(it) } ?: Color.Transparent
-                    val shadow = preset.shadowColorArgb?.let {
-                        Shadow(color = Color(it), offset = Offset(0f, 2f), blurRadius = 6f)
+                    val textColor = Color(selectedColor.colorArgb)
+                    val bgColor = when (backdropStyle) {
+                        OverlayBackdropStyle.TRANSPARENT, OverlayBackdropStyle.OUTLINE -> Color.Transparent
+                        OverlayBackdropStyle.DARK_FROSTED -> Color(0x99141A16)
+                        OverlayBackdropStyle.LIGHT_FROSTED -> Color(0xB8FFFFFF)
                     }
+                    val borderMod = if (backdropStyle == OverlayBackdropStyle.OUTLINE) {
+                        Modifier.border(
+                            width = (1.5f * overlayScale).dp,
+                            color = textColor.copy(alpha = 0.82f),
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                    } else Modifier
+
+                    val useShadow = backdropStyle == OverlayBackdropStyle.TRANSPARENT ||
+                        backdropStyle == OverlayBackdropStyle.OUTLINE
+                    val shadow = if (useShadow) {
+                        val sColor = if (selectedColor.id == "black") Color(0x66FFFFFF) else Color(0x88000000)
+                        Shadow(color = sColor, offset = Offset(0f, 2f), blurRadius = 6f)
+                    } else null
 
                     Column(
                         modifier = Modifier
                             .offset { IntOffset(offsetX, offsetY) }
                             .width(boxWidthDp)
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(RoundedCornerShape(14.dp))
                             .background(bgColor)
+                            .then(borderMod)
                             .pointerInput(containerWidthPx, containerHeightPx) {
-                                detectDragGestures { change, dragAmount ->
-                                    change.consume()
-                                    val nextX = centerX + dragAmount.x / containerWidthPx
-                                    val nextY = centerY + dragAmount.y / containerHeightPx
+                                detectTransformGestures { _, pan, zoom, _ ->
+                                    val newScale = OverlayGeometry.clampScale(overlayScale * zoom)
+                                    overlayScale = newScale
+                                    val nextX = centerX + pan.x / containerWidthPx
+                                    val nextY = centerY + pan.y / containerHeightPx
                                     val (nx, ny) = OverlayGeometry.clampCenter(
                                         nextX,
                                         nextY,
@@ -202,23 +241,27 @@ fun PhotoOverlayEditorScreen(
                                     centerY = ny
                                 }
                             }
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                            .padding(horizontal = (12 * overlayScale).dp, vertical = (10 * overlayScale).dp),
+                        verticalArrangement = Arrangement.spacedBy((6 * overlayScale).dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            val sportIcon = when (session.sportType) {
+                                SportType.CYCLING -> Icons.AutoMirrored.Rounded.DirectionsBike
+                                SportType.RUNNING -> Icons.AutoMirrored.Rounded.DirectionsRun
+                                SportType.WALKING -> Icons.AutoMirrored.Rounded.DirectionsWalk
+                            }
                             Icon(
-                                imageVector = if (session.sportType == SportType.CYCLING)
-                                    Icons.Rounded.DirectionsBike else Icons.Rounded.DirectionsRun,
+                                imageVector = sportIcon,
                                 contentDescription = null,
                                 tint = textColor,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size((15 * overlayScale).dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "SPOINT • ${session.sportType.label.uppercase()}",
+                                text = "SPOINT • ${session.sportType.label(language).uppercase()}",
                                 style = TextStyle(
                                     color = textColor,
-                                    fontSize = 11.sp,
+                                    fontSize = (10.5f * overlayScale).sp,
                                     fontWeight = FontWeight.Bold,
                                     shadow = shadow
                                 )
@@ -234,6 +277,7 @@ fun PhotoOverlayEditorScreen(
                                 label = "Jarak",
                                 value = "${Formatters.formatDistanceKm(session.distanceMeters)} km",
                                 color = textColor,
+                                scale = overlayScale,
                                 shadow = shadow,
                                 modifier = Modifier.weight(1f)
                             )
@@ -242,6 +286,7 @@ fun PhotoOverlayEditorScreen(
                                 label = "Waktu",
                                 value = Formatters.formatDurationReadable(session.movingSeconds),
                                 color = textColor,
+                                scale = overlayScale,
                                 shadow = shadow,
                                 modifier = Modifier.weight(1f)
                             )
@@ -250,6 +295,7 @@ fun PhotoOverlayEditorScreen(
                                 label = if (session.sportType == SportType.CYCLING) "Avg Speed" else "Avg Pace",
                                 value = Formatters.formatPrimaryMetric(session.sportType, session.avgSpeedKmh),
                                 color = textColor,
+                                scale = overlayScale,
                                 shadow = shadow,
                                 modifier = Modifier.weight(1f)
                             )
@@ -259,78 +305,103 @@ fun PhotoOverlayEditorScreen(
             }
         }
 
-        // Bottom Controls Bar
+        // Bottom Controls Bar (IG Story Color Palette + Backdrop Style + Save/Share)
         Surface(
             color = Color(0xFF171E1A),
             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
         ) {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // IG Story-like Color Swatch Circle
+                // Row 1: IG Story-like Color Swatches
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .clickable { preset = preset.next() }
-                        .padding(end = 8.dp)
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(Color(preset.swatchColorArgb))
-                            .border(2.dp, Color.White, CircleShape)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Column {
-                        Text(
-                            text = "Warna",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.7f)
-                        )
-                        Text(
-                            text = preset.label,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color.White
+                    OverlayPalette.colors.forEach { option ->
+                        val isSelected = option.id == selectedColor.id
+                        Box(
+                            modifier = Modifier
+                                .size(if (isSelected) 34.dp else 28.dp)
+                                .clip(CircleShape)
+                                .background(Color(option.colorArgb))
+                                .border(
+                                    width = if (isSelected) 3.dp else 1.5.dp,
+                                    color = if (isSelected) Color.White else Color.White.copy(alpha = 0.45f),
+                                    shape = CircleShape
+                                )
+                                .clickable { selectedColor = option }
                         )
                     }
                 }
 
+                // Row 2: Backdrop Cycle + Save to Gallery + Share
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    OutlinedIconButton(onClick = onPickGallery) {
-                        Icon(Icons.Rounded.PhotoLibrary, contentDescription = "Galeri", tint = Color.White)
-                    }
-                    OutlinedIconButton(onClick = onTakeCamera) {
-                        Icon(Icons.Rounded.CameraAlt, contentDescription = "Kamera", tint = Color.White)
-                    }
-                    Button(
-                        enabled = bitmapState != null,
-                        onClick = {
-                            bitmapState?.let { bmp ->
-                                PhotoOverlayRenderer.renderAndShare(
-                                    context = context,
-                                    sourceBitmap = bmp,
-                                    session = session,
-                                    preset = preset,
-                                    normalizedCenterX = centerX,
-                                    normalizedCenterY = centerY
-                                )
-                            }
-                        },
-                        shape = RoundedCornerShape(14.dp)
+                    OutlinedButton(
+                        onClick = { backdropStyle = backdropStyle.next() },
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f))
                     ) {
-                        Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(
+                            Icons.Rounded.Layers,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp)
+                        )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Bagikan")
+                        Text(
+                            text = if (language == AppLanguage.INDONESIAN) backdropStyle.labelId else backdropStyle.labelEn,
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedIconButton(
+                            enabled = bitmapState != null,
+                            onClick = {
+                                bitmapState?.let { bmp ->
+                                    val saved = PhotoOverlayRenderer.saveToGallery(
+                                        context, bmp, session, selectedColor.colorArgb,
+                                        backdropStyle, overlayScale, centerX, centerY
+                                    )
+                                    Toast.makeText(
+                                        context,
+                                        if (saved) strings.savedToGalleryMsg else strings.saveFailedMsg,
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
+                        ) {
+                            Icon(Icons.Rounded.Download, contentDescription = strings.saveGalleryBtn, tint = Color.White)
+                        }
+
+                        Button(
+                            enabled = bitmapState != null,
+                            onClick = {
+                                bitmapState?.let { bmp ->
+                                    PhotoOverlayRenderer.renderAndShare(
+                                        context, bmp, session, selectedColor.colorArgb,
+                                        backdropStyle, overlayScale, centerX, centerY
+                                    )
+                                }
+                            },
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(strings.shareBtn)
+                        }
                     }
                 }
             }
@@ -344,6 +415,7 @@ private fun OverlayStatCol(
     label: String,
     value: String,
     color: Color,
+    scale: Float,
     shadow: Shadow?,
     modifier: Modifier = Modifier
 ) {
@@ -353,14 +425,14 @@ private fun OverlayStatCol(
                 imageVector = icon,
                 contentDescription = null,
                 tint = color.copy(alpha = 0.85f),
-                modifier = Modifier.size(12.dp)
+                modifier = Modifier.size((11 * scale).dp)
             )
             Spacer(modifier = Modifier.width(3.dp))
             Text(
                 text = label,
                 style = TextStyle(
                     color = color.copy(alpha = 0.85f),
-                    fontSize = 10.sp,
+                    fontSize = (9.5f * scale).sp,
                     shadow = shadow
                 )
             )
@@ -370,7 +442,7 @@ private fun OverlayStatCol(
             text = value,
             style = TextStyle(
                 color = color,
-                fontSize = 15.sp,
+                fontSize = (14 * scale).sp,
                 fontWeight = FontWeight.Bold,
                 shadow = shadow
             ),

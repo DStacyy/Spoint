@@ -7,15 +7,28 @@ import org.junit.Test
 class OverlayStyleTest {
 
     @Test
-    fun colorPreset_cyclesThroughAllFiveAndWrapsAround() {
-        var current = OverlayStylePreset.WHITE_CLEAN
+    fun backdropStyle_cyclesThroughAllFourAndWrapsAround() {
+        var current = OverlayBackdropStyle.TRANSPARENT
         val visited = mutableListOf(current)
-        repeat(OverlayStylePreset.entries.size) {
+        repeat(OverlayBackdropStyle.entries.size) {
             current = current.next()
             visited.add(current)
         }
-        assertEquals(OverlayStylePreset.WHITE_CLEAN, current)
-        assertEquals(OverlayStylePreset.entries.size, visited.dropLast(1).toSet().size)
+        assertEquals(OverlayBackdropStyle.TRANSPARENT, current)
+        assertEquals(OverlayBackdropStyle.entries.size, visited.dropLast(1).toSet().size)
+    }
+
+    @Test
+    fun igStoryPalette_hasEightDistinctColors() {
+        assertEquals(8, OverlayPalette.colors.size)
+        assertEquals(8, OverlayPalette.colors.map { it.colorArgb }.toSet().size)
+    }
+
+    @Test
+    fun clampScale_keepsPinchAndSpreadInBounds() {
+        assertEquals(OverlayGeometry.MIN_SCALE, OverlayGeometry.clampScale(0.2f), 0.001f)
+        assertEquals(OverlayGeometry.MAX_SCALE, OverlayGeometry.clampScale(3.0f), 0.001f)
+        assertEquals(1.25f, OverlayGeometry.clampScale(1.25f), 0.001f)
     }
 
     @Test

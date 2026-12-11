@@ -70,7 +70,7 @@ fun SplitsBarChart(
             val labelText = if (split.isPartial) "Km ${split.kmIndex}*" else "Km ${split.kmIndex}"
             val valueText = when (sportType) {
                 SportType.CYCLING -> "${Formatters.formatSpeedKmh(split.avgSpeedKmh)} km/j"
-                SportType.RUNNING -> "${Formatters.formatPace(split.paceSecondsPerKm)} /km"
+                SportType.RUNNING, SportType.WALKING -> "${Formatters.formatPace(split.paceSecondsPerKm)} /km"
             }
 
             Row(

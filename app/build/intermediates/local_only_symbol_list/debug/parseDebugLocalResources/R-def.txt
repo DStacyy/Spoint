@@ -4,6 +4,7 @@ drawable ic_launcher_background
 drawable ic_launcher_foreground
 drawable ic_sport_bike
 drawable ic_sport_run
+drawable ic_sport_walk
 drawable ic_stat_bolt
 drawable ic_stat_location
 drawable ic_stat_sparkle

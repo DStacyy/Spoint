@@ -19,14 +19,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.DirectionsBike
+import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
+import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CameraAlt
-import androidx.compose.material.icons.rounded.DirectionsBike
-import androidx.compose.material.icons.rounded.DirectionsRun
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Landscape
 import androidx.compose.material.icons.rounded.PhotoLibrary
@@ -68,6 +70,7 @@ fun SummaryScreen(
     session: WorkoutSession,
     onRenameTitle: (String) -> Unit,
     onShareCard: () -> Unit,
+    onSaveCardToGallery: () -> Unit,
     onSharePhotoGallery: () -> Unit,
     onSharePhotoCamera: () -> Unit,
     onClose: () -> Unit,
@@ -88,11 +91,20 @@ fun SummaryScreen(
                 )
                 ListItem(
                     headlineContent = { Text("Kartu Ringkasan Klasik", fontWeight = FontWeight.SemiBold) },
-                    supportingContent = { Text("Kartu Spoint lengkap dengan splits 1 km & fun fact") },
+                    supportingContent = { Text("Bagikan kartu Spoint lengkap dengan splits & fun fact") },
                     leadingContent = { Icon(Icons.Rounded.Style, contentDescription = null) },
                     modifier = Modifier.clickable {
                         showShareSheet = false
                         onShareCard()
+                    }
+                )
+                ListItem(
+                    headlineContent = { Text("Simpan Kartu ke Galeri", fontWeight = FontWeight.SemiBold) },
+                    supportingContent = { Text("Simpan gambar ke folder Pictures/Spoint") },
+                    leadingContent = { Icon(Icons.Rounded.Download, contentDescription = null) },
+                    modifier = Modifier.clickable {
+                        showShareSheet = false
+                        onSaveCardToGallery()
                     }
                 )
                 ListItem(
@@ -183,9 +195,13 @@ fun SummaryScreen(
                     .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center
             ) {
+                val sportIcon = when (session.sportType) {
+                    SportType.CYCLING -> Icons.AutoMirrored.Rounded.DirectionsBike
+                    SportType.RUNNING -> Icons.AutoMirrored.Rounded.DirectionsRun
+                    SportType.WALKING -> Icons.AutoMirrored.Rounded.DirectionsWalk
+                }
                 Icon(
-                    imageVector = if (session.sportType == SportType.CYCLING)
-                        Icons.Rounded.DirectionsBike else Icons.Rounded.DirectionsRun,
+                    imageVector = sportIcon,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.size(26.dp)
