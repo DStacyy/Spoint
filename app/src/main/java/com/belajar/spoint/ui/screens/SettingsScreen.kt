@@ -312,12 +312,12 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
-                        text = "Spoint (Sport Point) v1.1.0",
+                        text = "Stadia v1.2.0",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Pelacak bersepeda, lari & jalan kaki full offline dengan suara panduan, overlay foto, dan backup JSON.",
+                        text = strings.aboutDesc,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

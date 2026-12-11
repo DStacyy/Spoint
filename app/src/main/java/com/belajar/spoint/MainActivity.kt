@@ -77,6 +77,8 @@ private fun SpointApp() {
     val voiceCoachEnabled by settingsStore.voiceCoachEnabled.collectAsState()
     val countdownSeconds by settingsStore.countdownSeconds.collectAsState()
     val strings = remember(language) { AppStringsProvider.get(language) }
+    val taglineSeed = remember { kotlin.random.Random.nextInt(1000) }
+    val tagline = remember(language, taglineSeed) { AppStringsProvider.pickTagline(language, taglineSeed) }
 
     var selectedTab by remember { mutableIntStateOf(0) }
     var activeSummary by remember { mutableStateOf<WorkoutSession?>(null) }
@@ -283,6 +285,8 @@ private fun SpointApp() {
             } else if (currentSummary != null) {
                 SummaryScreen(
                     session = currentSummary,
+                    strings = strings,
+                    language = language,
                     onRenameTitle = { newTitle ->
                         dbHelper.updateTitle(currentSummary.id, newTitle)
                         val updated = currentSummary.copy(title = newTitle)
@@ -290,10 +294,10 @@ private fun SpointApp() {
                         sessions = dbHelper.getAllSessions()
                     },
                     onShareCard = {
-                        ShareCardRenderer.shareSessionCard(context, currentSummary)
+                        ShareCardRenderer.shareSessionCard(context, currentSummary, language)
                     },
                     onSaveCardToGallery = {
-                        val saved = ShareCardRenderer.saveSessionCardToGallery(context, currentSummary)
+                        val saved = ShareCardRenderer.saveSessionCardToGallery(context, currentSummary, language)
                         Toast.makeText(
                             context,
                             if (saved) strings.savedToGalleryMsg else strings.saveFailedMsg,
@@ -313,6 +317,7 @@ private fun SpointApp() {
                     0 -> TrackScreen(
                         snapshot = snapshot,
                         strings = strings,
+                        tagline = tagline,
                         language = language,
                         voiceCoachEnabled = voiceCoachEnabled,
                         countdownSeconds = countdownSeconds,
@@ -347,6 +352,7 @@ private fun SpointApp() {
                     1 -> HistoryScreen(
                         sessions = sessions,
                         strings = strings,
+                        language = language,
                         onSelectSession = { activeSummary = it },
                         onDeleteSession = { id ->
                             dbHelper.deleteSession(id)

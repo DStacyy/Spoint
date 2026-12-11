@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.belajar.spoint.data.Formatters
 import com.belajar.spoint.data.PersonalBestCalculator
 import com.belajar.spoint.data.SpointStrings
+import com.belajar.spoint.model.AppLanguage
 import com.belajar.spoint.model.SportType
 import com.belajar.spoint.model.WorkoutSession
 import com.belajar.spoint.ui.theme.WarmAmber
@@ -53,6 +54,7 @@ import com.belajar.spoint.ui.theme.WarmAmber
 fun HistoryScreen(
     sessions: List<WorkoutSession>,
     strings: SpointStrings,
+    language: AppLanguage,
     onSelectSession: (WorkoutSession) -> Unit,
     onDeleteSession: (Long) -> Unit,
     modifier: Modifier = Modifier
@@ -62,15 +64,15 @@ fun HistoryScreen(
     pendingDelete?.let { target ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text("Hapus Riwayat?") },
-            text = { Text("Sesi \"${target.title}\" akan dihapus permanen dari perangkat.") },
+            title = { Text(strings.deleteHistoryTitle) },
+            text = { Text("${strings.deleteHistoryMsgPrefix} \"${target.title}\"") },
             confirmButton = {
                 Button(
                     onClick = {
                         onDeleteSession(target.id)
                         pendingDelete = null
                     }
-                ) { Text("Hapus") }
+                ) { Text(strings.deleteBtn) }
             },
             dismissButton = {
                 TextButton(onClick = { pendingDelete = null }) { Text(strings.cancel) }
@@ -150,7 +152,7 @@ fun HistoryScreen(
                         }
                         Column {
                             Text(
-                                text = Formatters.formatDurationReadable(weeklyMoving),
+                                text = Formatters.formatDurationReadable(weeklyMoving, language),
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -209,7 +211,7 @@ fun HistoryScreen(
                             }
                             Column {
                                 Text(
-                                    text = "${Formatters.formatSpeedKmh(personalBests.maxSpeedKmh)} km/j",
+                                    text = "${Formatters.formatSpeedKmh(personalBests.maxSpeedKmh)} ${Formatters.speedUnit(language)}",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -307,15 +309,15 @@ fun HistoryScreen(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = Formatters.formatDateTime(session.startTimeMillis),
+                                text = Formatters.formatDateTime(session.startTimeMillis, language),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = "${Formatters.formatDistanceKm(session.distanceMeters)} km  •  " +
-                                    "${Formatters.formatDurationReadable(session.movingSeconds)}  •  " +
-                                    Formatters.formatPrimaryMetric(session.sportType, session.avgSpeedKmh),
+                                    "${Formatters.formatDurationReadable(session.movingSeconds, language)}  •  " +
+                                    Formatters.formatPrimaryMetric(session.sportType, session.avgSpeedKmh, language),
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.primary

@@ -189,7 +189,7 @@ class WorkoutForegroundService : Service() {
             WorkoutState.IDLE -> ""
         }
 
-        val title = "Spoint • ${snap.sportType.label(lang)} ($statusLabel)"
+        val title = "Stadia • ${snap.sportType.label(lang)} ($statusLabel)"
         val metric = Formatters.formatPrimaryMetric(snap.sportType, snap.currentSpeedKmh)
         val text = "${Formatters.formatDistanceKm(snap.distanceMeters)} km  •  ${Formatters.formatDuration(snap.movingSeconds)}  •  $metric"
 
@@ -240,7 +240,7 @@ class WorkoutForegroundService : Service() {
             val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             val trackingChannel = NotificationChannel(
                 CHANNEL_ID,
-                "Pelacakan Olahraga Spoint",
+                "Pelacakan Olahraga Stadia",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
                 description = "Menampilkan progres olahraga dan kontrol di layar kunci"
@@ -248,7 +248,7 @@ class WorkoutForegroundService : Service() {
             }
             val reminderChannel = NotificationChannel(
                 REMINDER_CHANNEL_ID,
-                "Pengingat Sesi Spoint",
+                "Pengingat Sesi Stadia",
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
                 description = "Pengingat jika sesi terlalu lama dijeda otomatis"

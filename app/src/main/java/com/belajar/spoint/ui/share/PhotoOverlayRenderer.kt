@@ -16,7 +16,9 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.graphics.drawable.DrawableCompat
 import com.belajar.spoint.R
+import com.belajar.spoint.data.AppStringsProvider
 import com.belajar.spoint.data.Formatters
+import com.belajar.spoint.model.AppLanguage
 import com.belajar.spoint.model.SportType
 import com.belajar.spoint.model.WorkoutSession
 import java.io.File
@@ -69,12 +71,14 @@ object PhotoOverlayRenderer {
         context: Context,
         sourceBitmap: Bitmap,
         session: WorkoutSession,
+        language: AppLanguage,
         textColorArgb: Int,
         backdropStyle: OverlayBackdropStyle,
         overlayScale: Float,
         normalizedCenterX: Float,
         normalizedCenterY: Float
     ): Bitmap {
+        val strings = AppStringsProvider.get(language)
         val outBitmap = sourceBitmap.copy(Bitmap.Config.ARGB_8888, true)
         val canvas = Canvas(outBitmap)
 
@@ -161,7 +165,7 @@ object PhotoOverlayRenderer {
             tintColor = textColorArgb
         )
         canvas.drawText(
-            "SPOINT • ${session.sportType.label.uppercase()}",
+            "STADIA • ${session.sportType.label(language).uppercase()}",
             left + padX + 36f * scale,
             headerY,
             headerPaint
@@ -174,20 +178,16 @@ object PhotoOverlayRenderer {
 
         drawStatCol(
             context, canvas, R.drawable.ic_stat_location,
-            "Jarak", "${Formatters.formatDistanceKm(session.distanceMeters)} km",
+            strings.overlayDistShort, "${Formatters.formatDistanceKm(session.distanceMeters)} km",
             left + padX, labelY, valueY, iconSize, scale, textColorArgb, labelPaint, valuePaint
         )
         drawStatCol(
             context, canvas, R.drawable.ic_stat_timer,
-            "Waktu", Formatters.formatDurationReadable(session.movingSeconds),
+            strings.overlayTimeShort, Formatters.formatDurationReadable(session.movingSeconds, language),
             left + padX + colWidth, labelY, valueY, iconSize, scale, textColorArgb, labelPaint, valuePaint
         )
-        val avgLabel = if (session.sportType == SportType.CYCLING) "Avg Speed" else "Avg Pace"
-        val avgVal = if (session.sportType == SportType.CYCLING) {
-            "${Formatters.formatSpeedKmh(session.avgSpeedKmh)} km/j"
-        } else {
-            "${Formatters.formatPace(Formatters.speedToPaceSeconds(session.avgSpeedKmh))} /km"
-        }
+        val avgLabel = if (session.sportType == SportType.CYCLING) strings.overlayAvgSpeedShort else strings.overlayAvgPaceShort
+        val avgVal = Formatters.formatPrimaryMetric(session.sportType, session.avgSpeedKmh, language)
         drawStatCol(
             context, canvas, R.drawable.ic_stat_speed,
             avgLabel, avgVal,
@@ -201,6 +201,7 @@ object PhotoOverlayRenderer {
         context: Context,
         sourceBitmap: Bitmap,
         session: WorkoutSession,
+        language: AppLanguage,
         textColorArgb: Int,
         backdropStyle: OverlayBackdropStyle,
         overlayScale: Float,
@@ -208,12 +209,12 @@ object PhotoOverlayRenderer {
         normalizedCenterY: Float
     ) {
         val outBitmap = renderToBitmap(
-            context, sourceBitmap, session, textColorArgb,
+            context, sourceBitmap, session, language, textColorArgb,
             backdropStyle, overlayScale, normalizedCenterX, normalizedCenterY
         )
 
         val dir = File(context.cacheDir, "shared").apply { mkdirs() }
-        val file = File(dir, "spoint_overlay_${session.id}_${System.currentTimeMillis()}.png")
+        val file = File(dir, "stadia_overlay_${session.id}_${System.currentTimeMillis()}.png")
         FileOutputStream(file).use { out ->
             outBitmap.compress(Bitmap.CompressFormat.PNG, 95, out)
         }
@@ -227,16 +228,17 @@ object PhotoOverlayRenderer {
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
             type = "image/png"
             putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_TEXT, "${session.title} — Spoint")
+            putExtra(Intent.EXTRA_TEXT, "${session.title} — Stadia")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(shareIntent, "Bagikan Foto Overlay"))
+        context.startActivity(Intent.createChooser(shareIntent, AppStringsProvider.get(language).shareBtn))
     }
 
     fun saveToGallery(
         context: Context,
         sourceBitmap: Bitmap,
         session: WorkoutSession,
+        language: AppLanguage,
         textColorArgb: Int,
         backdropStyle: OverlayBackdropStyle,
         overlayScale: Float,
@@ -244,13 +246,13 @@ object PhotoOverlayRenderer {
         normalizedCenterY: Float
     ): Boolean {
         val outBitmap = renderToBitmap(
-            context, sourceBitmap, session, textColorArgb,
+            context, sourceBitmap, session, language, textColorArgb,
             backdropStyle, overlayScale, normalizedCenterX, normalizedCenterY
         )
         val ok = GallerySaver.savePngToGallery(
             context,
             outBitmap,
-            "Spoint_Overlay_${session.id}_${System.currentTimeMillis()}"
+            "Stadia_Overlay_${session.id}_${System.currentTimeMillis()}"
         )
         outBitmap.recycle()
         return ok

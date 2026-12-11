@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Spoint"
+rootProject.name = "Stadia"
 include(":app")

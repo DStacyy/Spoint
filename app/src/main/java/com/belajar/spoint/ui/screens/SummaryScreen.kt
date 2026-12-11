@@ -60,6 +60,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.belajar.spoint.data.Formatters
+import com.belajar.spoint.data.FunFactProvider
+import com.belajar.spoint.data.SpointStrings
+import com.belajar.spoint.model.AppLanguage
 import com.belajar.spoint.model.SportType
 import com.belajar.spoint.model.WorkoutSession
 import com.belajar.spoint.ui.components.SplitsBarChart
@@ -68,6 +71,8 @@ import com.belajar.spoint.ui.components.SplitsBarChart
 @Composable
 fun SummaryScreen(
     session: WorkoutSession,
+    strings: SpointStrings,
+    language: AppLanguage,
     onRenameTitle: (String) -> Unit,
     onShareCard: () -> Unit,
     onSaveCardToGallery: () -> Unit,
@@ -80,18 +85,22 @@ fun SummaryScreen(
     var showShareSheet by remember { mutableStateOf(false) }
     var draftTitle by remember(session.title) { mutableStateOf(session.title) }
 
+    val localizedFunFact = remember(session.distanceMeters, language) {
+        FunFactProvider.generate(session.distanceMeters, language)
+    }
+
     if (showShareSheet) {
         ModalBottomSheet(onDismissRequest = { showShareSheet = false }) {
             Column(modifier = Modifier.padding(bottom = 24.dp)) {
                 Text(
-                    text = "Bagikan Ringkasan",
+                    text = strings.shareSheetTitle,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
                 )
                 ListItem(
-                    headlineContent = { Text("Kartu Ringkasan Klasik", fontWeight = FontWeight.SemiBold) },
-                    supportingContent = { Text("Bagikan kartu Spoint lengkap dengan splits & fun fact") },
+                    headlineContent = { Text(strings.shareClassicTitle, fontWeight = FontWeight.SemiBold) },
+                    supportingContent = { Text(strings.shareClassicDesc) },
                     leadingContent = { Icon(Icons.Rounded.Style, contentDescription = null) },
                     modifier = Modifier.clickable {
                         showShareSheet = false
@@ -99,8 +108,8 @@ fun SummaryScreen(
                     }
                 )
                 ListItem(
-                    headlineContent = { Text("Simpan Kartu ke Galeri", fontWeight = FontWeight.SemiBold) },
-                    supportingContent = { Text("Simpan gambar ke folder Pictures/Spoint") },
+                    headlineContent = { Text(strings.saveGalleryTitle, fontWeight = FontWeight.SemiBold) },
+                    supportingContent = { Text(strings.saveGalleryDesc) },
                     leadingContent = { Icon(Icons.Rounded.Download, contentDescription = null) },
                     modifier = Modifier.clickable {
                         showShareSheet = false
@@ -108,8 +117,8 @@ fun SummaryScreen(
                     }
                 )
                 ListItem(
-                    headlineContent = { Text("Overlay di Foto (Galeri)", fontWeight = FontWeight.SemiBold) },
-                    supportingContent = { Text("Pilih foto bebas & atur warna statistik transparan") },
+                    headlineContent = { Text(strings.shareOverlayGalleryTitle, fontWeight = FontWeight.SemiBold) },
+                    supportingContent = { Text(strings.shareOverlayGalleryDesc) },
                     leadingContent = { Icon(Icons.Rounded.PhotoLibrary, contentDescription = null) },
                     modifier = Modifier.clickable {
                         showShareSheet = false
@@ -117,8 +126,8 @@ fun SummaryScreen(
                     }
                 )
                 ListItem(
-                    headlineContent = { Text("Overlay di Foto (Kamera)", fontWeight = FontWeight.SemiBold) },
-                    supportingContent = { Text("Ambil foto langsung & tempel statistik olahraga") },
+                    headlineContent = { Text(strings.shareOverlayCameraTitle, fontWeight = FontWeight.SemiBold) },
+                    supportingContent = { Text(strings.shareOverlayCameraDesc) },
                     leadingContent = { Icon(Icons.Rounded.CameraAlt, contentDescription = null) },
                     modifier = Modifier.clickable {
                         showShareSheet = false
@@ -132,13 +141,13 @@ fun SummaryScreen(
     if (showRenameDialog) {
         AlertDialog(
             onDismissRequest = { showRenameDialog = false },
-            title = { Text("Ubah Judul Sesi") },
+            title = { Text(strings.renameTitleDialog) },
             text = {
                 OutlinedTextField(
                     value = draftTitle,
                     onValueChange = { draftTitle = it },
                     singleLine = true,
-                    label = { Text("Judul") }
+                    label = { Text(strings.renameFieldLabel) }
                 )
             },
             confirmButton = {
@@ -149,10 +158,10 @@ fun SummaryScreen(
                         }
                         showRenameDialog = false
                     }
-                ) { Text("Simpan") }
+                ) { Text(strings.saveBtn) }
             },
             dismissButton = {
-                TextButton(onClick = { showRenameDialog = false }) { Text("Batal") }
+                TextButton(onClick = { showRenameDialog = false }) { Text(strings.cancel) }
             }
         )
     }
@@ -164,26 +173,25 @@ fun SummaryScreen(
             .padding(horizontal = 20.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Top bar
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             IconButton(onClick = onClose) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali")
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = strings.closeBtn)
             }
             Text(
-                text = "Ringkasan Sesi",
+                text = strings.summaryTitle,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
             IconButton(onClick = { showShareSheet = true }) {
-                Icon(Icons.Rounded.Share, contentDescription = "Bagikan")
+                Icon(Icons.Rounded.Share, contentDescription = strings.shareBtn)
             }
         }
 
-        // Strava-inspired Session Header
+        // Session Header
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -221,14 +229,14 @@ fun SummaryScreen(
                     ) {
                         Icon(
                             Icons.Rounded.Edit,
-                            contentDescription = "Edit judul",
+                            contentDescription = strings.renameTitleDialog,
                             modifier = Modifier.size(16.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
                 Text(
-                    text = Formatters.formatDateTime(session.startTimeMillis),
+                    text = Formatters.formatDateTime(session.startTimeMillis, language),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -248,34 +256,34 @@ fun SummaryScreen(
             ) {
                 Row(modifier = Modifier.fillMaxWidth()) {
                     SummaryStatItem(
-                        label = "Jarak Tempuh",
+                        label = strings.summaryDistance,
                         value = "${Formatters.formatDistanceKm(session.distanceMeters)} km",
                         icon = Icons.Outlined.LocationOn,
                         modifier = Modifier.weight(1f)
                     )
                     SummaryStatItem(
-                        label = "Waktu Bergerak",
-                        value = Formatters.formatDurationReadable(session.movingSeconds),
+                        label = strings.summaryMovingTime,
+                        value = Formatters.formatDurationReadable(session.movingSeconds, language),
                         icon = Icons.Outlined.Timer,
                         modifier = Modifier.weight(1f)
                     )
                 }
                 Row(modifier = Modifier.fillMaxWidth()) {
                     SummaryStatItem(
-                        label = if (session.sportType == SportType.CYCLING) "Rata-rata Kecepatan" else "Rata-rata Pace",
-                        value = Formatters.formatPrimaryMetric(session.sportType, session.avgSpeedKmh),
+                        label = if (session.sportType == SportType.CYCLING) strings.summaryAvgSpeed else strings.summaryAvgPace,
+                        value = Formatters.formatPrimaryMetric(session.sportType, session.avgSpeedKmh, language),
                         icon = Icons.Outlined.Speed,
                         modifier = Modifier.weight(1f)
                     )
                     SummaryStatItem(
-                        label = "Kecepatan Maks",
-                        value = "${Formatters.formatSpeedKmh(session.maxSpeedKmh)} km/j",
+                        label = strings.summaryMaxSpeed,
+                        value = "${Formatters.formatSpeedKmh(session.maxSpeedKmh)} ${Formatters.speedUnit(language)}",
                         icon = Icons.Outlined.Bolt,
                         modifier = Modifier.weight(1f)
                     )
                 }
                 Text(
-                    text = "Total waktu sesi (termasuk jeda): ${Formatters.formatDurationReadable(session.elapsedSeconds)}",
+                    text = "${strings.summaryElapsedPrefix} ${Formatters.formatDurationReadable(session.elapsedSeconds, language)}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -299,12 +307,12 @@ fun SummaryScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Splits per 1 KM",
+                        text = strings.splitsTitle,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = if (session.sportType == SportType.CYCLING) "km/jam" else "menit/km",
+                        text = if (session.sportType == SportType.CYCLING) Formatters.speedUnit(language) else "/km",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -312,12 +320,13 @@ fun SummaryScreen(
 
                 SplitsBarChart(
                     splits = session.splits,
-                    sportType = session.sportType
+                    sportType = session.sportType,
+                    language = language
                 )
 
                 if (session.splits.any { it.isPartial }) {
                     Text(
-                        text = "*Segmen terakhir merupakan jarak parsial sebelum sesi diakhiri.",
+                        text = strings.partialSplitNote,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -345,7 +354,7 @@ fun SummaryScreen(
                         .background(MaterialTheme.colorScheme.primary),
                     contentAlignment = Alignment.Center
                 ) {
-                    val factIcon = when (session.funFactCategory) {
+                    val factIcon = when (localizedFunFact.category) {
                         "mountain" -> Icons.Rounded.Landscape
                         "bridge" -> Icons.Rounded.Route
                         else -> Icons.Rounded.AutoAwesome
@@ -360,14 +369,14 @@ fun SummaryScreen(
                 Spacer(modifier = Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Fun Fact Sesi Ini",
+                        text = strings.funFactTitle,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = session.funFactText,
+                        text = localizedFunFact.text,
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -376,7 +385,6 @@ fun SummaryScreen(
             }
         }
 
-        // Action Buttons
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -388,7 +396,7 @@ fun SummaryScreen(
                     .height(52.dp),
                 shape = RoundedCornerShape(16.dp)
             ) {
-                Text("Tutup")
+                Text(strings.closeBtn)
             }
             Button(
                 onClick = { showShareSheet = true },
@@ -399,7 +407,7 @@ fun SummaryScreen(
             ) {
                 Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Bagikan")
+                Text(strings.shareBtn)
             }
         }
     }

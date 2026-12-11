@@ -34,6 +34,7 @@ class GpsDistanceProcessor {
     private var lastValidSample: GpsSample? = null
     private var nextSplitTargetMeters: Double = 1000.0
     private var lastSplitMovingSeconds: Long = 0L
+    private val recentSpeeds = ArrayDeque<Double>()
 
     var totalDistanceMeters: Double = 0.0
         private set
@@ -44,12 +45,14 @@ class GpsDistanceProcessor {
         lastValidSample = null
         nextSplitTargetMeters = 1000.0
         lastSplitMovingSeconds = 0L
+        recentSpeeds.clear()
         totalDistanceMeters = 0.0
         maxSpeedKmh = 0.0
     }
 
     fun clearAnchor() {
         lastValidSample = null
+        recentSpeeds.clear()
     }
 
     fun process(
@@ -83,9 +86,9 @@ class GpsDistanceProcessor {
         )
         val deltaSeconds = ((sample.timeMillis - prev.timeMillis) / 1000.0).coerceAtLeast(0.5)
         val maxRealisticKmh = when (sportType) {
-            SportType.CYCLING -> 90.0
-            SportType.RUNNING -> 38.0
-            SportType.WALKING -> 16.0
+            SportType.CYCLING -> 65.0
+            SportType.RUNNING -> 35.0
+            SportType.WALKING -> 14.0
         }
         val impliedKmh = (deltaMeters / 1000.0) / (deltaSeconds / 3600.0)
 
@@ -111,7 +114,15 @@ class GpsDistanceProcessor {
         }
 
         totalDistanceMeters += deltaMeters
-        maxSpeedKmh = maxOf(maxSpeedKmh, instantKmh)
+        recentSpeeds.addLast(instantKmh)
+        if (recentSpeeds.size > 3) {
+            recentSpeeds.removeFirst()
+        }
+        if (recentSpeeds.size == 3) {
+            // 3-sample median rejects single-sample GPS spikes (e.g. 56 km/h glitch)
+            val confirmedSpeed = recentSpeeds.sorted()[1]
+            maxSpeedKmh = maxOf(maxSpeedKmh, confirmedSpeed)
+        }
 
         val addedSplits = mutableListOf<KmSplit>()
         var splitCounter = existingSplitsCount

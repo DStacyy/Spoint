@@ -74,7 +74,7 @@ class WorkoutDatabaseHelper(context: Context) :
     fun exportAllToJson(): String {
         val sessions = getAllSessions()
         val root = JSONObject()
-        root.put("app", "Spoint")
+        root.put("app", "Stadia")
         root.put("version", 1)
         root.put("exportedAtMillis", System.currentTimeMillis())
 

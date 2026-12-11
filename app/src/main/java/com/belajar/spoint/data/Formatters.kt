@@ -20,15 +20,25 @@ object Formatters {
         }
     }
 
-    fun formatDurationReadable(totalSeconds: Long): String {
+    fun formatDurationReadable(
+        totalSeconds: Long,
+        lang: AppLanguage = AppLanguage.INDONESIAN
+    ): String {
         val safe = totalSeconds.coerceAtLeast(0L)
         val hours = safe / 3600
         val minutes = (safe % 3600) / 60
         val seconds = safe % 60
-        return when {
-            hours > 0 -> "${hours}j ${minutes}m"
-            minutes > 0 -> "${minutes}m ${seconds}d"
-            else -> "${seconds}d"
+        return when (lang) {
+            AppLanguage.INDONESIAN -> when {
+                hours > 0 -> "${hours}j ${minutes}m"
+                minutes > 0 -> "${minutes}m ${seconds}d"
+                else -> "${seconds}d"
+            }
+            AppLanguage.ENGLISH -> when {
+                hours > 0 -> "${hours}h ${minutes}m"
+                minutes > 0 -> "${minutes}m ${seconds}s"
+                else -> "${seconds}s"
+            }
         }
     }
 
@@ -42,6 +52,9 @@ object Formatters {
         return String.format(Locale.forLanguageTag("id-ID"), "%.1f", safe)
     }
 
+    fun speedUnit(lang: AppLanguage): String =
+        if (lang == AppLanguage.ENGLISH) "km/h" else "km/j"
+
     fun speedToPaceSeconds(speedKmh: Double): Long {
         if (speedKmh <= 0.3) return 0L
         return ((3600.0 / speedKmh)).toLong().coerceAtMost(3599L)
@@ -54,15 +67,24 @@ object Formatters {
         return String.format(Locale.US, "%d:%02d", minutes, seconds)
     }
 
-    fun formatPrimaryMetric(sportType: SportType, speedKmh: Double): String {
+    fun formatPrimaryMetric(
+        sportType: SportType,
+        speedKmh: Double,
+        lang: AppLanguage = AppLanguage.INDONESIAN
+    ): String {
         return when (sportType) {
-            SportType.CYCLING -> "${formatSpeedKmh(speedKmh)} km/j"
+            SportType.CYCLING -> "${formatSpeedKmh(speedKmh)} ${speedUnit(lang)}"
             SportType.RUNNING, SportType.WALKING -> "${formatPace(speedToPaceSeconds(speedKmh))} /km"
         }
     }
 
-    fun formatDateTime(millis: Long): String {
-        val sdf = SimpleDateFormat("EEE, d MMM yyyy • HH:mm", Locale.forLanguageTag("id-ID"))
+    fun formatDateTime(
+        millis: Long,
+        lang: AppLanguage = AppLanguage.INDONESIAN
+    ): String {
+        val locale = if (lang == AppLanguage.ENGLISH) Locale.US else Locale.forLanguageTag("id-ID")
+        val pattern = if (lang == AppLanguage.ENGLISH) "EEE, MMM d, yyyy • HH:mm" else "EEE, d MMM yyyy • HH:mm"
+        val sdf = SimpleDateFormat(pattern, locale)
         return sdf.format(Date(millis))
     }
 

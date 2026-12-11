@@ -4,7 +4,7 @@
     "type": "COMPATIBLE_SCREEN_MANIFEST",
     "kind": "Directory"
   },
-  "applicationId": "com.belajar.spoint",
+  "applicationId": "com.belajar.stadia",
   "variantName": "debug",
   "elements": []
 }

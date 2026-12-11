@@ -66,11 +66,13 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.belajar.spoint.data.Formatters
@@ -111,6 +113,7 @@ fun PhotoOverlayEditorScreen(
     var overlayScale by remember { mutableFloatStateOf(1.0f) }
     var centerX by remember { mutableFloatStateOf(0.5f) }
     var centerY by remember { mutableFloatStateOf(0.78f) }
+    var measuredBoxSize by remember { mutableStateOf(IntSize.Zero) }
 
     Column(
         modifier = modifier
@@ -128,7 +131,7 @@ fun PhotoOverlayEditorScreen(
             IconButton(onClick = onBack) {
                 Icon(
                     Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Back",
+                    contentDescription = strings.closeBtn,
                     tint = Color.White
                 )
             }
@@ -147,15 +150,15 @@ fun PhotoOverlayEditorScreen(
             }
             Row {
                 IconButton(onClick = onPickGallery) {
-                    Icon(Icons.Rounded.PhotoLibrary, contentDescription = "Galeri", tint = Color.White)
+                    Icon(Icons.Rounded.PhotoLibrary, contentDescription = "Gallery", tint = Color.White)
                 }
                 IconButton(onClick = onTakeCamera) {
-                    Icon(Icons.Rounded.CameraAlt, contentDescription = "Kamera", tint = Color.White)
+                    Icon(Icons.Rounded.CameraAlt, contentDescription = "Camera", tint = Color.White)
                 }
             }
         }
 
-        // Photo Canvas Area (preserves original photo aspect ratio)
+        // Photo Canvas Area (full-canvas pinch/spread + drag + exact aspect ratio)
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -178,54 +181,16 @@ fun PhotoOverlayEditorScreen(
                     val containerWidthPx = with(LocalDensity.current) { maxWidth.toPx() }
                     val containerHeightPx = with(LocalDensity.current) { maxHeight.toPx() }
                     val boxWidthDp = (maxWidth * 0.72f * overlayScale).coerceAtMost(maxWidth * 0.94f)
-                    val boxWidthPx = with(LocalDensity.current) { boxWidthDp.toPx() }
-                    val boxHeightPx = with(LocalDensity.current) { (88.dp * overlayScale).toPx() }
+                    val fallbackWidthPx = with(LocalDensity.current) { boxWidthDp.toPx() }
+                    val fallbackHeightPx = with(LocalDensity.current) { (76.dp * overlayScale).toPx() }
 
-                    Image(
-                        bitmap = loadedBitmap.asImageBitmap(),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
+                    val actualBoxW = if (measuredBoxSize.width > 0) measuredBoxSize.width.toFloat() else fallbackWidthPx
+                    val actualBoxH = if (measuredBoxSize.height > 0) measuredBoxSize.height.toFloat() else fallbackHeightPx
 
-                    val (clampedX, clampedY) = OverlayGeometry.clampCenter(
-                        centerX,
-                        centerY,
-                        (boxWidthPx / 2f) / containerWidthPx,
-                        (boxHeightPx / 2f) / containerHeightPx
-                    )
-                    val offsetX = (clampedX * containerWidthPx - boxWidthPx / 2f).roundToInt()
-                    val offsetY = (clampedY * containerHeightPx - boxHeightPx / 2f).roundToInt()
-
-                    val textColor = Color(selectedColor.colorArgb)
-                    val bgColor = when (backdropStyle) {
-                        OverlayBackdropStyle.TRANSPARENT, OverlayBackdropStyle.OUTLINE -> Color.Transparent
-                        OverlayBackdropStyle.DARK_FROSTED -> Color(0x99141A16)
-                        OverlayBackdropStyle.LIGHT_FROSTED -> Color(0xB8FFFFFF)
-                    }
-                    val borderMod = if (backdropStyle == OverlayBackdropStyle.OUTLINE) {
-                        Modifier.border(
-                            width = (1.5f * overlayScale).dp,
-                            color = textColor.copy(alpha = 0.82f),
-                            shape = RoundedCornerShape(14.dp)
-                        )
-                    } else Modifier
-
-                    val useShadow = backdropStyle == OverlayBackdropStyle.TRANSPARENT ||
-                        backdropStyle == OverlayBackdropStyle.OUTLINE
-                    val shadow = if (useShadow) {
-                        val sColor = if (selectedColor.id == "black") Color(0x66FFFFFF) else Color(0x88000000)
-                        Shadow(color = sColor, offset = Offset(0f, 2f), blurRadius = 6f)
-                    } else null
-
-                    Column(
+                    Box(
                         modifier = Modifier
-                            .offset { IntOffset(offsetX, offsetY) }
-                            .width(boxWidthDp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(bgColor)
-                            .then(borderMod)
-                            .pointerInput(containerWidthPx, containerHeightPx) {
+                            .fillMaxSize()
+                            .pointerInput(containerWidthPx, containerHeightPx, actualBoxW, actualBoxH) {
                                 detectTransformGestures { _, pan, zoom, _ ->
                                     val newScale = OverlayGeometry.clampScale(overlayScale * zoom)
                                     overlayScale = newScale
@@ -234,78 +199,129 @@ fun PhotoOverlayEditorScreen(
                                     val (nx, ny) = OverlayGeometry.clampCenter(
                                         nextX,
                                         nextY,
-                                        (boxWidthPx / 2f) / containerWidthPx,
-                                        (boxHeightPx / 2f) / containerHeightPx
+                                        (actualBoxW / 2f) / containerWidthPx,
+                                        (actualBoxH / 2f) / containerHeightPx
                                     )
                                     centerX = nx
                                     centerY = ny
                                 }
                             }
-                            .padding(horizontal = (12 * overlayScale).dp, vertical = (10 * overlayScale).dp),
-                        verticalArrangement = Arrangement.spacedBy((6 * overlayScale).dp)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            val sportIcon = when (session.sportType) {
-                                SportType.CYCLING -> Icons.AutoMirrored.Rounded.DirectionsBike
-                                SportType.RUNNING -> Icons.AutoMirrored.Rounded.DirectionsRun
-                                SportType.WALKING -> Icons.AutoMirrored.Rounded.DirectionsWalk
-                            }
-                            Icon(
-                                imageVector = sportIcon,
-                                contentDescription = null,
-                                tint = textColor,
-                                modifier = Modifier.size((15 * overlayScale).dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "SPOINT • ${session.sportType.label(language).uppercase()}",
-                                style = TextStyle(
-                                    color = textColor,
-                                    fontSize = (10.5f * overlayScale).sp,
-                                    fontWeight = FontWeight.Bold,
-                                    shadow = shadow
-                                )
-                            )
-                        }
+                        Image(
+                            bitmap = loadedBitmap.asImageBitmap(),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                        val (clampedX, clampedY) = OverlayGeometry.clampCenter(
+                            centerX,
+                            centerY,
+                            (actualBoxW / 2f) / containerWidthPx,
+                            (actualBoxH / 2f) / containerHeightPx
+                        )
+                        val offsetX = (clampedX * containerWidthPx - actualBoxW / 2f).roundToInt()
+                        val offsetY = (clampedY * containerHeightPx - actualBoxH / 2f).roundToInt()
+
+                        val textColor = Color(selectedColor.colorArgb)
+                        val bgColor = when (backdropStyle) {
+                            OverlayBackdropStyle.TRANSPARENT, OverlayBackdropStyle.OUTLINE -> Color.Transparent
+                            OverlayBackdropStyle.DARK_FROSTED -> Color(0x99141A16)
+                            OverlayBackdropStyle.LIGHT_FROSTED -> Color(0xB8FFFFFF)
+                        }
+                        val borderMod = if (backdropStyle == OverlayBackdropStyle.OUTLINE) {
+                            Modifier.border(
+                                width = (1.5f * overlayScale).dp,
+                                color = textColor.copy(alpha = 0.82f),
+                                shape = RoundedCornerShape(14.dp)
+                            )
+                        } else Modifier
+
+                        val useShadow = backdropStyle == OverlayBackdropStyle.TRANSPARENT ||
+                            backdropStyle == OverlayBackdropStyle.OUTLINE
+                        val shadow = if (useShadow) {
+                            val sColor = if (selectedColor.id == "black") Color(0x66FFFFFF) else Color(0x88000000)
+                            Shadow(color = sColor, offset = Offset(0f, 2f), blurRadius = 6f)
+                        } else null
+
+                        Column(
+                            modifier = Modifier
+                                .offset { IntOffset(offsetX, offsetY) }
+                                .width(boxWidthDp)
+                                .onSizeChanged { measuredBoxSize = it }
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(bgColor)
+                                .then(borderMod)
+                                .padding(horizontal = (12 * overlayScale).dp, vertical = (10 * overlayScale).dp),
+                            verticalArrangement = Arrangement.spacedBy((6 * overlayScale).dp)
                         ) {
-                            OverlayStatCol(
-                                icon = Icons.Outlined.LocationOn,
-                                label = "Jarak",
-                                value = "${Formatters.formatDistanceKm(session.distanceMeters)} km",
-                                color = textColor,
-                                scale = overlayScale,
-                                shadow = shadow,
-                                modifier = Modifier.weight(1f)
-                            )
-                            OverlayStatCol(
-                                icon = Icons.Outlined.Timer,
-                                label = "Waktu",
-                                value = Formatters.formatDurationReadable(session.movingSeconds),
-                                color = textColor,
-                                scale = overlayScale,
-                                shadow = shadow,
-                                modifier = Modifier.weight(1f)
-                            )
-                            OverlayStatCol(
-                                icon = Icons.Outlined.Speed,
-                                label = if (session.sportType == SportType.CYCLING) "Avg Speed" else "Avg Pace",
-                                value = Formatters.formatPrimaryMetric(session.sportType, session.avgSpeedKmh),
-                                color = textColor,
-                                scale = overlayScale,
-                                shadow = shadow,
-                                modifier = Modifier.weight(1f)
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                val sportIcon = when (session.sportType) {
+                                    SportType.CYCLING -> Icons.AutoMirrored.Rounded.DirectionsBike
+                                    SportType.RUNNING -> Icons.AutoMirrored.Rounded.DirectionsRun
+                                    SportType.WALKING -> Icons.AutoMirrored.Rounded.DirectionsWalk
+                                }
+                                Icon(
+                                    imageVector = sportIcon,
+                                    contentDescription = null,
+                                    tint = textColor,
+                                    modifier = Modifier.size((15 * overlayScale).dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "STADIA • ${session.sportType.label(language).uppercase()}",
+                                    style = TextStyle(
+                                        color = textColor,
+                                        fontSize = (10.5f * overlayScale).sp,
+                                        fontWeight = FontWeight.Bold,
+                                        shadow = shadow
+                                    )
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                OverlayStatCol(
+                                    icon = Icons.Outlined.LocationOn,
+                                    label = strings.overlayDistShort,
+                                    value = "${Formatters.formatDistanceKm(session.distanceMeters)} km",
+                                    color = textColor,
+                                    scale = overlayScale,
+                                    shadow = shadow,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                OverlayStatCol(
+                                    icon = Icons.Outlined.Timer,
+                                    label = strings.overlayTimeShort,
+                                    value = Formatters.formatDurationReadable(session.movingSeconds, language),
+                                    color = textColor,
+                                    scale = overlayScale,
+                                    shadow = shadow,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                OverlayStatCol(
+                                    icon = Icons.Outlined.Speed,
+                                    label = if (session.sportType == SportType.CYCLING) {
+                                        strings.overlayAvgSpeedShort
+                                    } else {
+                                        strings.overlayAvgPaceShort
+                                    },
+                                    value = Formatters.formatPrimaryMetric(session.sportType, session.avgSpeedKmh, language),
+                                    color = textColor,
+                                    scale = overlayScale,
+                                    shadow = shadow,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
                         }
                     }
                 }
             }
         }
 
-        // Bottom Controls Bar (IG Story Color Palette + Backdrop Style + Save/Share)
+        // Bottom Controls Bar
         Surface(
             color = Color(0xFF171E1A),
             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
@@ -316,7 +332,6 @@ fun PhotoOverlayEditorScreen(
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Row 1: IG Story-like Color Swatches
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -341,7 +356,6 @@ fun PhotoOverlayEditorScreen(
                     }
                 }
 
-                // Row 2: Backdrop Cycle + Save to Gallery + Share
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -372,7 +386,7 @@ fun PhotoOverlayEditorScreen(
                             onClick = {
                                 bitmapState?.let { bmp ->
                                     val saved = PhotoOverlayRenderer.saveToGallery(
-                                        context, bmp, session, selectedColor.colorArgb,
+                                        context, bmp, session, language, selectedColor.colorArgb,
                                         backdropStyle, overlayScale, centerX, centerY
                                     )
                                     Toast.makeText(
@@ -391,7 +405,7 @@ fun PhotoOverlayEditorScreen(
                             onClick = {
                                 bitmapState?.let { bmp ->
                                     PhotoOverlayRenderer.renderAndShare(
-                                        context, bmp, session, selectedColor.colorArgb,
+                                        context, bmp, session, language, selectedColor.colorArgb,
                                         backdropStyle, overlayScale, centerX, centerY
                                     )
                                 }

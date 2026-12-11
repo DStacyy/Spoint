@@ -121,4 +121,28 @@ class GpsDistanceProcessorTest {
         assertEquals(1, splitCount)
         assertTrue(processor.totalDistanceMeters >= 1000.0)
     }
+
+    @Test
+    fun singleSampleSpeedSpike_isRejectedByMedianFilter() {
+        val processor = GpsDistanceProcessor()
+        val baseLat = -6.200000
+        val baseLon = 106.816666
+        val t0 = 1_700_000_000_000L
+        var lat = baseLat
+
+        processor.process(GpsSample(lat, baseLon, t0, 12f), SportType.CYCLING, true, 0L, 0)
+
+        // Casual cycling ~13 km/h (~3.61 m/s) with a 1-second 56 km/h (15.55 m/s) GPS glitch
+        val speeds = listOf(3.6f, 3.7f, 15.55f, 3.6f, 3.5f)
+        speeds.forEachIndexed { idx, spd ->
+            lat += metersToLatDelta(spd.toDouble())
+            processor.process(
+                GpsSample(lat, baseLon, t0 + (idx + 1) * 1000L, 14f, spd),
+                SportType.CYCLING, true, (idx + 1).toLong(), 0
+            )
+        }
+
+        // Max speed must stay near ~13.3 km/h, NOT jump to 56 km/h
+        assertTrue("Max speed should stay below 20 km/h, was ${processor.maxSpeedKmh}", processor.maxSpeedKmh < 20.0)
+    }
 }

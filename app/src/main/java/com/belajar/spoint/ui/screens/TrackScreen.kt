@@ -66,6 +66,7 @@ import com.belajar.spoint.ui.theme.WarmAmber
 fun TrackScreen(
     snapshot: LiveWorkoutSnapshot,
     strings: SpointStrings,
+    tagline: String,
     language: AppLanguage,
     voiceCoachEnabled: Boolean,
     countdownSeconds: Int,
@@ -88,6 +89,7 @@ fun TrackScreen(
         WorkoutState.IDLE -> PreWorkoutContent(
             snapshot = snapshot,
             strings = strings,
+            tagline = tagline,
             language = language,
             voiceCoachEnabled = voiceCoachEnabled,
             countdownSeconds = countdownSeconds,
@@ -126,6 +128,7 @@ fun TrackScreen(
 private fun PreWorkoutContent(
     snapshot: LiveWorkoutSnapshot,
     strings: SpointStrings,
+    tagline: String,
     language: AppLanguage,
     voiceCoachEnabled: Boolean,
     countdownSeconds: Int,
@@ -150,15 +153,15 @@ private fun PreWorkoutContent(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                 Text(
-                    text = "Spoint",
+                    text = "Stadia",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = strings.readyToMove,
+                    text = tagline,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -574,7 +577,7 @@ private fun ActiveWorkoutContent(
                         Formatters.formatSpeedKmh(snapshot.currentSpeedKmh)
                     else
                         Formatters.formatPace(Formatters.speedToPaceSeconds(snapshot.currentSpeedKmh)),
-                    unit = if (snapshot.sportType == SportType.CYCLING) "km/j" else "/km",
+                    unit = if (snapshot.sportType == SportType.CYCLING) Formatters.speedUnit(language) else "/km",
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -589,13 +592,13 @@ private fun ActiveWorkoutContent(
                         Formatters.formatSpeedKmh(snapshot.avgSpeedKmh)
                     else
                         Formatters.formatPace(Formatters.speedToPaceSeconds(snapshot.avgSpeedKmh)),
-                    unit = if (snapshot.sportType == SportType.CYCLING) "km/j" else "/km",
+                    unit = if (snapshot.sportType == SportType.CYCLING) Formatters.speedUnit(language) else "/km",
                     modifier = Modifier.weight(1f)
                 )
                 LiveStatBox(
                     label = strings.maxLabel,
                     value = Formatters.formatSpeedKmh(snapshot.maxSpeedKmh),
-                    unit = "km/j",
+                    unit = Formatters.speedUnit(language),
                     modifier = Modifier.weight(1f)
                 )
             }

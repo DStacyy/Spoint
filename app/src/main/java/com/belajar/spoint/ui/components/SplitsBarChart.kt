@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.belajar.spoint.data.Formatters
+import com.belajar.spoint.model.AppLanguage
 import com.belajar.spoint.model.KmSplit
 import com.belajar.spoint.model.SportType
 import com.belajar.spoint.ui.theme.WarmAmber
@@ -33,6 +34,7 @@ import com.belajar.spoint.ui.theme.WarmAmber
 fun SplitsBarChart(
     splits: List<KmSplit>,
     sportType: SportType,
+    language: AppLanguage = AppLanguage.INDONESIAN,
     modifier: Modifier = Modifier
 ) {
     if (splits.isEmpty()) {
@@ -45,7 +47,9 @@ fun SplitsBarChart(
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = "Belum ada segmen 1 km yang tercatat pada sesi ini.",
+                text = if (language == AppLanguage.ENGLISH)
+                    "No 1 km segments recorded in this session yet."
+                else "Belum ada segmen 1 km yang tercatat pada sesi ini.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -69,7 +73,7 @@ fun SplitsBarChart(
             val isFastest = split.kmIndex == fastestIndex && splits.size > 1
             val labelText = if (split.isPartial) "Km ${split.kmIndex}*" else "Km ${split.kmIndex}"
             val valueText = when (sportType) {
-                SportType.CYCLING -> "${Formatters.formatSpeedKmh(split.avgSpeedKmh)} km/j"
+                SportType.CYCLING -> "${Formatters.formatSpeedKmh(split.avgSpeedKmh)} ${Formatters.speedUnit(language)}"
                 SportType.RUNNING, SportType.WALKING -> "${Formatters.formatPace(split.paceSecondsPerKm)} /km"
             }
 

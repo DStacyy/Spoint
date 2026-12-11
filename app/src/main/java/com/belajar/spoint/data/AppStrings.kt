@@ -8,7 +8,6 @@ data class SpointStrings(
     val tabWorkout: String,
     val tabHistory: String,
     val tabSettings: String,
-    val readyToMove: String,
     val chooseSportMode: String,
     val metricSpeed: String,
     val metricPace: String,
@@ -48,6 +47,9 @@ data class SpointStrings(
     val fastestKm: String,
     val emptyHistoryTitle: String,
     val emptyHistoryDesc: String,
+    val deleteHistoryTitle: String,
+    val deleteHistoryMsgPrefix: String,
+    val deleteBtn: String,
     val settingsTitle: String,
     val languageTitle: String,
     val themeTitle: String,
@@ -59,9 +61,29 @@ data class SpointStrings(
     val batteryTitle: String,
     val batteryDesc: String,
     val openAppInfo: String,
+    val aboutDesc: String,
     val summaryTitle: String,
+    val summaryDistance: String,
+    val summaryMovingTime: String,
+    val summaryAvgSpeed: String,
+    val summaryAvgPace: String,
+    val summaryMaxSpeed: String,
+    val summaryElapsedPrefix: String,
     val splitsTitle: String,
+    val partialSplitNote: String,
     val funFactTitle: String,
+    val renameTitleDialog: String,
+    val renameFieldLabel: String,
+    val saveBtn: String,
+    val shareSheetTitle: String,
+    val shareClassicTitle: String,
+    val shareClassicDesc: String,
+    val saveGalleryTitle: String,
+    val saveGalleryDesc: String,
+    val shareOverlayGalleryTitle: String,
+    val shareOverlayGalleryDesc: String,
+    val shareOverlayCameraTitle: String,
+    val shareOverlayCameraDesc: String,
     val shareBtn: String,
     val saveGalleryBtn: String,
     val closeBtn: String,
@@ -69,8 +91,10 @@ data class SpointStrings(
     val saveFailedMsg: String,
     val overlayTitle: String,
     val overlayHint: String,
-    val textColorLabel: String,
-    val bgStyleLabel: String
+    val overlayDistShort: String,
+    val overlayTimeShort: String,
+    val overlayAvgSpeedShort: String,
+    val overlayAvgPaceShort: String
 ) {
     fun themeName(mode: ThemeMode): String = when (mode) {
         ThemeMode.SYSTEM -> if (isId) "Ikuti Sistem" else "Follow System"
@@ -94,11 +118,30 @@ data class SpointStrings(
 }
 
 object AppStringsProvider {
+    private val taglinesId = listOf(
+        "Kapanpun kamu siap, Stadia selalu sedia!",
+        "Kamu tidak punya paket data, tapi kamu punya Stadia!",
+        "Ukur setiap langkah & kayuhan, 100% offline.",
+        "Tanpa sinyal? Lintasanmu tetap tercatat."
+    )
+
+    private val taglinesEn = listOf(
+        "Whenever you're ready, Stadia is set!",
+        "No mobile data? You still have Stadia!",
+        "Measure every stride & ride, 100% offline.",
+        "Zero signal, every distance still counts."
+    )
+
+    fun pickTagline(lang: AppLanguage, indexSeed: Int): String {
+        val list = if (lang == AppLanguage.ENGLISH) taglinesEn else taglinesId
+        val idx = ((indexSeed % list.size) + list.size) % list.size
+        return list[idx]
+    }
+
     private val id = SpointStrings(
         tabWorkout = "Olahraga",
         tabHistory = "Riwayat",
         tabSettings = "Pengaturan",
-        readyToMove = "Siap bergerak offline hari ini?",
         chooseSportMode = "Pilih Mode Olahraga",
         metricSpeed = "km/jam",
         metricPace = "pace /km",
@@ -138,6 +181,9 @@ object AppStringsProvider {
         fastestKm = "1 KM Tercepat",
         emptyHistoryTitle = "Belum ada riwayat sesi",
         emptyHistoryDesc = "Mulai bersepeda, berlari, atau jalan kaki di tab Olahraga.",
+        deleteHistoryTitle = "Hapus Riwayat?",
+        deleteHistoryMsgPrefix = "Sesi ini akan dihapus permanen dari perangkat:",
+        deleteBtn = "Hapus",
         settingsTitle = "Pengaturan",
         languageTitle = "Bahasa Aplikasi & Suara",
         themeTitle = "Tampilan & Tema",
@@ -149,25 +195,46 @@ object AppStringsProvider {
         batteryTitle = "Optimasi Baterai Realme UI",
         batteryDesc = "Agar GPS tidak mati saat layar terkunci, buka Info Aplikasi > Penggunaan Baterai > Izinkan aktivitas latar belakang.",
         openAppInfo = "Buka Info Aplikasi",
+        aboutDesc = "Pelacak bersepeda, lari & jalan kaki full offline dengan suara panduan, overlay foto, dan backup JSON.",
         summaryTitle = "Ringkasan Sesi",
+        summaryDistance = "Jarak Tempuh",
+        summaryMovingTime = "Waktu Bergerak",
+        summaryAvgSpeed = "Rata-rata Kecepatan",
+        summaryAvgPace = "Rata-rata Pace",
+        summaryMaxSpeed = "Kecepatan Maks",
+        summaryElapsedPrefix = "Total waktu sesi (termasuk jeda):",
         splitsTitle = "Splits per 1 KM",
+        partialSplitNote = "*Segmen terakhir merupakan jarak parsial sebelum sesi diakhiri.",
         funFactTitle = "Fun Fact Sesi Ini",
+        renameTitleDialog = "Ubah Judul Sesi",
+        renameFieldLabel = "Judul",
+        saveBtn = "Simpan",
+        shareSheetTitle = "Bagikan Ringkasan",
+        shareClassicTitle = "Kartu Ringkasan Klasik",
+        shareClassicDesc = "Bagikan kartu Stadia lengkap dengan splits & fun fact",
+        saveGalleryTitle = "Simpan Kartu ke Galeri",
+        saveGalleryDesc = "Simpan gambar ke folder Pictures/Stadia",
+        shareOverlayGalleryTitle = "Overlay di Foto (Galeri)",
+        shareOverlayGalleryDesc = "Pilih foto bebas & atur warna statistik transparan",
+        shareOverlayCameraTitle = "Overlay di Foto (Kamera)",
+        shareOverlayCameraDesc = "Ambil foto langsung & tempel statistik olahraga",
         shareBtn = "Bagikan",
         saveGalleryBtn = "Simpan ke Galeri",
         closeBtn = "Tutup",
-        savedToGalleryMsg = "Gambar tersimpan di Galeri (Pictures/Spoint)",
+        savedToGalleryMsg = "Gambar tersimpan di Galeri (Pictures/Stadia)",
         saveFailedMsg = "Gagal menyimpan gambar ke Galeri",
         overlayTitle = "Overlay Foto",
-        overlayHint = "Geser bebas • Cubit untuk ubah ukuran",
-        textColorLabel = "Warna Teks",
-        bgStyleLabel = "Latar"
+        overlayHint = "Geser bebas • Cubit di foto untuk ubah ukuran",
+        overlayDistShort = "Jarak",
+        overlayTimeShort = "Waktu",
+        overlayAvgSpeedShort = "Avg Speed",
+        overlayAvgPaceShort = "Avg Pace"
     )
 
     private val en = SpointStrings(
         tabWorkout = "Workout",
         tabHistory = "History",
         tabSettings = "Settings",
-        readyToMove = "Ready to move offline today?",
         chooseSportMode = "Choose Sport Mode",
         metricSpeed = "km/h",
         metricPace = "pace /km",
@@ -207,6 +274,9 @@ object AppStringsProvider {
         fastestKm = "Fastest 1 KM",
         emptyHistoryTitle = "No workouts recorded yet",
         emptyHistoryDesc = "Start cycling, running, or walking in the Workout tab.",
+        deleteHistoryTitle = "Delete History?",
+        deleteHistoryMsgPrefix = "This session will be permanently deleted:",
+        deleteBtn = "Delete",
         settingsTitle = "Settings",
         languageTitle = "App & Voice Language",
         themeTitle = "Appearance & Theme",
@@ -218,18 +288,40 @@ object AppStringsProvider {
         batteryTitle = "Realme UI Battery Optimization",
         batteryDesc = "To keep GPS alive when screen is off, open App Info > Battery Usage > Allow background activity.",
         openAppInfo = "Open App Info",
+        aboutDesc = "Full offline cycling, running & walking tracker with voice cues, photo overlay, and JSON backup.",
         summaryTitle = "Workout Summary",
+        summaryDistance = "Distance",
+        summaryMovingTime = "Moving Time",
+        summaryAvgSpeed = "Average Speed",
+        summaryAvgPace = "Average Pace",
+        summaryMaxSpeed = "Max Speed",
+        summaryElapsedPrefix = "Total elapsed time (incl. pauses):",
         splitsTitle = "1 KM Splits",
+        partialSplitNote = "*The last segment is a partial distance before finishing.",
         funFactTitle = "Session Fun Fact",
+        renameTitleDialog = "Edit Session Title",
+        renameFieldLabel = "Title",
+        saveBtn = "Save",
+        shareSheetTitle = "Share Summary",
+        shareClassicTitle = "Classic Summary Card",
+        shareClassicDesc = "Share full Stadia card with 1 km splits & fun fact",
+        saveGalleryTitle = "Save Card to Gallery",
+        saveGalleryDesc = "Save image to Pictures/Stadia folder",
+        shareOverlayGalleryTitle = "Photo Overlay (Gallery)",
+        shareOverlayGalleryDesc = "Pick any photo & customize transparent stats",
+        shareOverlayCameraTitle = "Photo Overlay (Camera)",
+        shareOverlayCameraDesc = "Take a photo now & overlay workout stats",
         shareBtn = "Share",
         saveGalleryBtn = "Save to Gallery",
         closeBtn = "Close",
-        savedToGalleryMsg = "Saved to Gallery (Pictures/Spoint)",
+        savedToGalleryMsg = "Saved to Gallery (Pictures/Stadia)",
         saveFailedMsg = "Failed to save image to Gallery",
         overlayTitle = "Photo Overlay",
-        overlayHint = "Drag freely • Pinch to resize",
-        textColorLabel = "Text Color",
-        bgStyleLabel = "Backdrop"
+        overlayHint = "Drag freely • Pinch anywhere on photo to resize",
+        overlayDistShort = "Distance",
+        overlayTimeShort = "Time",
+        overlayAvgSpeedShort = "Avg Speed",
+        overlayAvgPaceShort = "Avg Pace"
     )
 
     fun get(lang: AppLanguage): SpointStrings = when (lang) {
