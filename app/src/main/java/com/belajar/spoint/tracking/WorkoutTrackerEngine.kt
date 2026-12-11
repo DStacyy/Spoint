@@ -47,14 +47,12 @@ class WorkoutTrackerEngine private constructor(private val appContext: Context) 
     private var isLocationListening = false
     private var isSensorListening = false
 
-    private var lastValidLocation: Location? = null
+    private val gpsProcessor = GpsDistanceProcessor()
     private var lastGpsUpdateMillis: Long = 0L
     private var lastMotionMillis: Long = 0L
     private var lowActivitySeconds: Int = 0
     private var consecutiveMotionSamples: Int = 0
 
-    private var nextSplitTargetMeters: Double = 1000.0
-    private var lastSplitMovingSeconds: Long = 0L
     private val completedSplits = mutableListOf<KmSplit>()
 
     // Gravity filter fallback for devices without TYPE_LINEAR_ACCELERATION
@@ -153,13 +151,11 @@ class WorkoutTrackerEngine private constructor(private val appContext: Context) 
     @SuppressLint("MissingPermission")
     fun startWorkout(sportType: SportType, autoSwitch: Boolean) {
         val now = System.currentTimeMillis()
-        lastValidLocation = null
+        gpsProcessor.reset()
         lastGpsUpdateMillis = 0L
         lastMotionMillis = now
         lowActivitySeconds = 0
         consecutiveMotionSamples = 0
-        nextSplitTargetMeters = 1000.0
-        lastSplitMovingSeconds = 0L
         completedSplits.clear()
 
         _snapshot.value = LiveWorkoutSnapshot(
@@ -189,7 +185,7 @@ class WorkoutTrackerEngine private constructor(private val appContext: Context) 
         val current = _snapshot.value
         if (current.lockModeEnabled && current.state != WorkoutState.PAUSED_MANUAL) return
         if (current.state == WorkoutState.PAUSED_MANUAL || current.state == WorkoutState.PAUSED_AUTO) {
-            lastValidLocation = null // avoid jump across pause gap
+            gpsProcessor.clearAnchor() // avoid jump across pause gap
             lastMotionMillis = System.currentTimeMillis()
             lowActivitySeconds = 0
             _snapshot.update { it.copy(state = WorkoutState.RUNNING) }
@@ -208,7 +204,7 @@ class WorkoutTrackerEngine private constructor(private val appContext: Context) 
         val finalSplits = completedSplits.toMutableList()
         val completedDistance = (completedSplits.size) * 1000.0
         val remainingMeters = (current.distanceMeters - completedDistance).coerceAtLeast(0.0)
-        val remainingSeconds = (current.movingSeconds - lastSplitMovingSeconds).coerceAtLeast(1L)
+        val remainingSeconds = (current.movingSeconds - gpsProcessor.getLastSplitMovingSeconds()).coerceAtLeast(1L)
 
         if (remainingMeters >= 150.0) {
             val speedKmh = (remainingMeters / 1000.0) / (remainingSeconds / 3600.0)
@@ -314,7 +310,7 @@ class WorkoutTrackerEngine private constructor(private val appContext: Context) 
         val sensitivity = settingsStore.sensitivity.value
         val speedThreshold = if (current.sportType == SportType.CYCLING) 3.5 else 2.0
 
-        val gpsFresh = (now - lastGpsUpdateMillis) <= 6000L
+        val gpsFresh = (now - lastGpsUpdateMillis) <= 8000L
         val isGpsMoving = gpsFresh && current.currentSpeedKmh >= speedThreshold
         val isSensorMoving = (now - lastMotionMillis) <= (sensitivity.pauseDelaySeconds * 1000L)
 
@@ -338,7 +334,6 @@ class WorkoutTrackerEngine private constructor(private val appContext: Context) 
                     if (isGpsMoving || (consecutiveMotionSamples >= 3)) {
                         nextState = WorkoutState.RUNNING
                         lowActivitySeconds = 0
-                        lastValidLocation = null
                     }
                 }
                 else -> Unit
@@ -363,79 +358,50 @@ class WorkoutTrackerEngine private constructor(private val appContext: Context) 
 
     private fun handleNewLocation(location: Location) {
         val accuracy = if (location.hasAccuracy()) location.accuracy else 99f
-        val isReady = accuracy <= 25f
+        val isReady = accuracy <= 35f
         _snapshot.update { it.copy(gpsAccuracyMeters = accuracy, gpsReady = isReady) }
 
         val current = _snapshot.value
+        val sample = GpsSample(
+            latitude = location.latitude,
+            longitude = location.longitude,
+            timeMillis = location.time,
+            accuracyMeters = accuracy,
+            speedMetersPerSec = if (location.hasSpeed()) location.speed else null
+        )
+
+        val update = gpsProcessor.process(
+            sample = sample,
+            sportType = current.sportType,
+            isRunning = current.state == WorkoutState.RUNNING,
+            currentMovingSeconds = current.movingSeconds,
+            existingSplitsCount = completedSplits.size
+        )
+
+        if (update.gpsFreshUpdated) {
+            lastGpsUpdateMillis = System.currentTimeMillis()
+        }
+
         if (current.state != WorkoutState.RUNNING) {
-            if (current.state == WorkoutState.PAUSED_AUTO && location.hasSpeed()) {
+            if (current.state == WorkoutState.PAUSED_AUTO && location.hasSpeed() && accuracy <= 40f) {
                 val kmh = (location.speed * 3.6).toDouble()
                 _snapshot.update { it.copy(currentSpeedKmh = kmh) }
-                lastGpsUpdateMillis = System.currentTimeMillis()
             }
             return
         }
 
-        if (accuracy > 25f) return
-
-        val now = System.currentTimeMillis()
-        lastGpsUpdateMillis = now
-
-        val prev = lastValidLocation
-        if (prev == null) {
-            lastValidLocation = location
-            return
-        }
-
-        val deltaMeters = prev.distanceTo(location).toDouble()
-        val deltaSeconds = ((location.time - prev.time) / 1000.0).coerceAtLeast(0.5)
-
-        // Filter out GPS jitter when stationary and unrealistic teleports
-        val maxRealisticKmh = if (current.sportType == SportType.CYCLING) 85.0 else 32.0
-        val impliedKmh = (deltaMeters / 1000.0) / (deltaSeconds / 3600.0)
-
-        if (deltaMeters < 2.0 || impliedKmh > maxRealisticKmh) {
-            if (location.hasSpeed()) {
-                val gpsKmh = (location.speed * 3.6).toDouble().coerceAtMost(maxRealisticKmh)
-                _snapshot.update { it.copy(currentSpeedKmh = gpsKmh) }
-            }
-            return
-        }
-
-        lastValidLocation = location
-        val instantKmh = if (location.hasSpeed() && location.speed > 0.3f) {
-            (location.speed * 3.6).toDouble().coerceAtMost(maxRealisticKmh)
-        } else {
-            impliedKmh
-        }
-
-        val newDistance = current.distanceMeters + deltaMeters
-        val newMax = maxOf(current.maxSpeedKmh, instantKmh)
-
-        // Record 1km splits
-        while (newDistance >= nextSplitTargetMeters) {
-            val splitDuration = (current.movingSeconds - lastSplitMovingSeconds).coerceAtLeast(1L)
-            val splitSpeedKmh = 1.0 / (splitDuration / 3600.0)
-            completedSplits.add(
-                KmSplit(
-                    kmIndex = completedSplits.size + 1,
-                    durationSeconds = splitDuration,
-                    avgSpeedKmh = splitSpeedKmh,
-                    paceSecondsPerKm = Formatters.speedToPaceSeconds(splitSpeedKmh),
-                    isPartial = false
+        if (update.addedDistanceMeters > 0.0) {
+            completedSplits.addAll(update.newSplits)
+            _snapshot.update {
+                it.copy(
+                    distanceMeters = update.totalDistanceMeters,
+                    currentSpeedKmh = update.currentSpeedKmh,
+                    maxSpeedKmh = update.maxSpeedKmh,
+                    splits = completedSplits.toList()
                 )
-            )
-            lastSplitMovingSeconds = current.movingSeconds
-            nextSplitTargetMeters += 1000.0
-        }
-
-        _snapshot.update {
-            it.copy(
-                distanceMeters = newDistance,
-                currentSpeedKmh = instantKmh,
-                maxSpeedKmh = newMax,
-                splits = completedSplits.toList()
-            )
+            }
+        } else if (update.currentSpeedKmh > 0.0) {
+            _snapshot.update { it.copy(currentSpeedKmh = update.currentSpeedKmh) }
         }
     }
 

@@ -18,6 +18,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.DirectionsBike
 import androidx.compose.material.icons.rounded.DirectionsRun
@@ -179,11 +183,13 @@ fun SummaryScreen(
                     SummaryStatItem(
                         label = "Jarak Tempuh",
                         value = "${Formatters.formatDistanceKm(session.distanceMeters)} km",
+                        icon = Icons.Outlined.LocationOn,
                         modifier = Modifier.weight(1f)
                     )
                     SummaryStatItem(
                         label = "Waktu Bergerak",
                         value = Formatters.formatDurationReadable(session.movingSeconds),
+                        icon = Icons.Outlined.Timer,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -191,11 +197,13 @@ fun SummaryScreen(
                     SummaryStatItem(
                         label = if (session.sportType == SportType.CYCLING) "Rata-rata Kecepatan" else "Rata-rata Pace",
                         value = Formatters.formatPrimaryMetric(session.sportType, session.avgSpeedKmh),
+                        icon = Icons.Outlined.Speed,
                         modifier = Modifier.weight(1f)
                     )
                     SummaryStatItem(
                         label = "Kecepatan Maks",
                         value = "${Formatters.formatSpeedKmh(session.maxSpeedKmh)} km/j",
+                        icon = Icons.Outlined.Bolt,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -334,14 +342,24 @@ fun SummaryScreen(
 private fun SummaryStatItem(
     label: String,
     value: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(15.dp)
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = value,
