@@ -2,6 +2,13 @@ R_DEF: Internal format may change without notice
 local
 drawable ic_launcher_background
 drawable ic_launcher_foreground
+drawable ic_sport_bike
+drawable ic_sport_run
+drawable ic_stat_bolt
+drawable ic_stat_location
+drawable ic_stat_sparkle
+drawable ic_stat_speed
+drawable ic_stat_timer
 mipmap ic_launcher
 string app_name
 style Theme.Spoint

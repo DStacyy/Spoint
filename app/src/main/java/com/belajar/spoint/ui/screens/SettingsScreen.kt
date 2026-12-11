@@ -192,7 +192,7 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
-                        text = "Spoint (Sport Point) v1.0.0",
+                        text = "Spoint (Sport Point) v1.0.2",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )

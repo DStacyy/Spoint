@@ -2955,6 +2955,13 @@ drawable ic_mtrl_chip_checked_black
 drawable ic_mtrl_chip_checked_circle
 drawable ic_mtrl_chip_close_circle
 drawable ic_search_black_24
+drawable ic_sport_bike
+drawable ic_sport_run
+drawable ic_stat_bolt
+drawable ic_stat_location
+drawable ic_stat_sparkle
+drawable ic_stat_speed
+drawable ic_stat_timer
 drawable indeterminate_static
 drawable m3_avd_hide_password
 drawable m3_avd_show_password

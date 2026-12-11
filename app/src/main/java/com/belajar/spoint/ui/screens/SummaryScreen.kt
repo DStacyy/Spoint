@@ -1,6 +1,7 @@
 package com.belajar.spoint.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,19 +24,25 @@ import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.DirectionsBike
 import androidx.compose.material.icons.rounded.DirectionsRun
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Landscape
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -55,16 +62,60 @@ import com.belajar.spoint.model.SportType
 import com.belajar.spoint.model.WorkoutSession
 import com.belajar.spoint.ui.components.SplitsBarChart
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SummaryScreen(
     session: WorkoutSession,
     onRenameTitle: (String) -> Unit,
     onShareCard: () -> Unit,
+    onSharePhotoGallery: () -> Unit,
+    onSharePhotoCamera: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showRenameDialog by remember { mutableStateOf(false) }
+    var showShareSheet by remember { mutableStateOf(false) }
     var draftTitle by remember(session.title) { mutableStateOf(session.title) }
+
+    if (showShareSheet) {
+        ModalBottomSheet(onDismissRequest = { showShareSheet = false }) {
+            Column(modifier = Modifier.padding(bottom = 24.dp)) {
+                Text(
+                    text = "Bagikan Ringkasan",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                )
+                ListItem(
+                    headlineContent = { Text("Kartu Ringkasan Klasik", fontWeight = FontWeight.SemiBold) },
+                    supportingContent = { Text("Kartu Spoint lengkap dengan splits 1 km & fun fact") },
+                    leadingContent = { Icon(Icons.Rounded.Style, contentDescription = null) },
+                    modifier = Modifier.clickable {
+                        showShareSheet = false
+                        onShareCard()
+                    }
+                )
+                ListItem(
+                    headlineContent = { Text("Overlay di Foto (Galeri)", fontWeight = FontWeight.SemiBold) },
+                    supportingContent = { Text("Pilih foto bebas & atur warna statistik transparan") },
+                    leadingContent = { Icon(Icons.Rounded.PhotoLibrary, contentDescription = null) },
+                    modifier = Modifier.clickable {
+                        showShareSheet = false
+                        onSharePhotoGallery()
+                    }
+                )
+                ListItem(
+                    headlineContent = { Text("Overlay di Foto (Kamera)", fontWeight = FontWeight.SemiBold) },
+                    supportingContent = { Text("Ambil foto langsung & tempel statistik olahraga") },
+                    leadingContent = { Icon(Icons.Rounded.CameraAlt, contentDescription = null) },
+                    modifier = Modifier.clickable {
+                        showShareSheet = false
+                        onSharePhotoCamera()
+                    }
+                )
+            }
+        }
+    }
 
     if (showRenameDialog) {
         AlertDialog(
@@ -115,7 +166,7 @@ fun SummaryScreen(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
-            IconButton(onClick = onShareCard) {
+            IconButton(onClick = { showShareSheet = true }) {
                 Icon(Icons.Rounded.Share, contentDescription = "Bagikan")
             }
         }
@@ -324,7 +375,7 @@ fun SummaryScreen(
                 Text("Tutup")
             }
             Button(
-                onClick = onShareCard,
+                onClick = { showShareSheet = true },
                 modifier = Modifier
                     .weight(1.4f)
                     .height(52.dp),
@@ -332,7 +383,7 @@ fun SummaryScreen(
             ) {
                 Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Bagikan Kartu")
+                Text("Bagikan")
             }
         }
     }

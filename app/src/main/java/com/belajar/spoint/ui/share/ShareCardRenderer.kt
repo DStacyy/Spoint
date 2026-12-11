@@ -11,7 +11,10 @@ import android.graphics.Typeface
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.graphics.drawable.DrawableCompat
+import com.belajar.spoint.R
 import com.belajar.spoint.data.Formatters
 import com.belajar.spoint.model.SportType
 import com.belajar.spoint.model.WorkoutSession
@@ -21,7 +24,7 @@ import java.io.FileOutputStream
 object ShareCardRenderer {
 
     fun shareSessionCard(context: Context, session: WorkoutSession) {
-        val bitmap = renderBitmap(session)
+        val bitmap = renderBitmap(context, session)
         val dir = File(context.cacheDir, "shared").apply { mkdirs() }
         val file = File(dir, "spoint_summary_${session.id}.png")
         FileOutputStream(file).use { out ->
@@ -47,84 +50,113 @@ object ShareCardRenderer {
         context.startActivity(Intent.createChooser(shareIntent, "Bagikan Kartu Ringkasan"))
     }
 
-    private fun renderBitmap(session: WorkoutSession): Bitmap {
+    private fun drawVectorIcon(
+        context: Context,
+        canvas: Canvas,
+        drawableRes: Int,
+        left: Int,
+        top: Int,
+        sizePx: Int,
+        tintColor: Int
+    ) {
+        val drawable = ContextCompat.getDrawable(context, drawableRes)?.mutate() ?: return
+        DrawableCompat.setTint(drawable, tintColor)
+        drawable.setBounds(left, top, left + sizePx, top + sizePx)
+        drawable.draw(canvas)
+    }
+
+    private fun renderBitmap(context: Context, session: WorkoutSession): Bitmap {
         val width = 1080
         val height = 1350
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
 
-        // Soft pastel background
         canvas.drawColor(Color.parseColor("#F4F9F5"))
 
-        val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-        }
-        val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#5FA87D")
-        }
-        val accentSoftPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#D9F0E2")
-        }
-        val barTrackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#EAF2EC")
-        }
+        val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+        val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#5FA87D") }
+        val accentSoftPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#D9F0E2") }
+        val barTrackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#EAF2EC") }
+
+        val darkInk = Color.parseColor("#1A241E")
+        val mutedInk = Color.parseColor("#5B6B61")
+        val darkGreenInk = Color.parseColor("#133822")
 
         val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#1A241E")
-            textSize = 54f
+            color = darkInk
+            textSize = 50f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         val subPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#5B6B61")
+            color = mutedInk
             textSize = 30f
         }
         val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#5B6B61")
+            color = mutedInk
             textSize = 26f
         }
         val statPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#1A241E")
-            textSize = 52f
+            color = darkInk
+            textSize = 50f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
 
         // Top brand pill
-        canvas.drawRoundRect(RectF(64f, 64f, 300f, 124f), 30f, 30f, accentSoftPaint)
+        canvas.drawRoundRect(RectF(64f, 64f, 290f, 124f), 30f, 30f, accentSoftPaint)
         val brandPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#133822")
+            color = darkGreenInk
             textSize = 30f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        canvas.drawText("SPOINT", 110f, 105f, brandPaint)
+        canvas.drawText("SPOINT", 106f, 105f, brandPaint)
 
-        // Sport type label on top right
+        // Sport type badge + icon on top right
         val sportLabel = session.sportType.label.uppercase()
         val sportTextWidth = brandPaint.measureText(sportLabel)
+        val sportIconRes = if (session.sportType == SportType.CYCLING) {
+            R.drawable.ic_sport_bike
+        } else {
+            R.drawable.ic_sport_run
+        }
+        drawVectorIcon(
+            context, canvas, sportIconRes,
+            left = (width - 64f - sportTextWidth - 44f).toInt(),
+            top = 76,
+            sizePx = 34,
+            tintColor = darkGreenInk
+        )
         canvas.drawText(sportLabel, width - 64f - sportTextWidth, 105f, brandPaint)
 
-        // Title & Date
-        canvas.drawText(session.title.take(28), 64f, 200f, titlePaint)
-        canvas.drawText(Formatters.formatDateTime(session.startTimeMillis), 64f, 248f, subPaint)
+        // Session header circle icon + title + date
+        canvas.drawCircle(110f, 206f, 44f, accentSoftPaint)
+        drawVectorIcon(context, canvas, sportIconRes, left = 84, top = 180, sizePx = 52, tintColor = darkGreenInk)
+        canvas.drawText(session.title.take(24), 174f, 202f, titlePaint)
+        canvas.drawText(Formatters.formatDateTime(session.startTimeMillis), 174f, 246f, subPaint)
 
-        // Hero stats card
+        // Hero stats card with icons
         canvas.drawRoundRect(RectF(64f, 290f, width - 64f, 570f), 32f, 32f, cardPaint)
-        canvas.drawText("JARAK TEMPUH", 104f, 355f, labelPaint)
-        canvas.drawText("${Formatters.formatDistanceKm(session.distanceMeters)} km", 104f, 415f, statPaint)
 
-        canvas.drawText("WAKTU BERGERAK", 560f, 355f, labelPaint)
-        canvas.drawText(Formatters.formatDurationReadable(session.movingSeconds), 560f, 415f, statPaint)
+        drawVectorIcon(context, canvas, R.drawable.ic_stat_location, left = 104, top = 330, sizePx = 28, tintColor = mutedInk)
+        canvas.drawText("JARAK TEMPUH", 142f, 354f, labelPaint)
+        canvas.drawText("${Formatters.formatDistanceKm(session.distanceMeters)} km", 104f, 414f, statPaint)
+
+        drawVectorIcon(context, canvas, R.drawable.ic_stat_timer, left = 560, top = 330, sizePx = 28, tintColor = mutedInk)
+        canvas.drawText("WAKTU BERGERAK", 598f, 354f, labelPaint)
+        canvas.drawText(Formatters.formatDurationReadable(session.movingSeconds), 560f, 414f, statPaint)
 
         val avgLabel = if (session.sportType == SportType.CYCLING) "RATA-RATA" else "RATA-RATA PACE"
-        canvas.drawText(avgLabel, 104f, 480f, labelPaint)
+        drawVectorIcon(context, canvas, R.drawable.ic_stat_speed, left = 104, top = 456, sizePx = 28, tintColor = mutedInk)
+        canvas.drawText(avgLabel, 142f, 480f, labelPaint)
         canvas.drawText(Formatters.formatPrimaryMetric(session.sportType, session.avgSpeedKmh), 104f, 538f, statPaint)
 
-        canvas.drawText("MAKSIMUM", 560f, 480f, labelPaint)
+        drawVectorIcon(context, canvas, R.drawable.ic_stat_bolt, left = 560, top = 456, sizePx = 28, tintColor = mutedInk)
+        canvas.drawText("MAKSIMUM", 598f, 480f, labelPaint)
         canvas.drawText("${Formatters.formatSpeedKmh(session.maxSpeedKmh)} km/j", 560f, 538f, statPaint)
 
         // Splits card
         canvas.drawRoundRect(RectF(64f, 600f, width - 64f, 1030f), 32f, 32f, cardPaint)
         val sectionPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#1A241E")
+            color = darkInk
             textSize = 34f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
@@ -157,31 +189,33 @@ object ShareCardRenderer {
             }
         }
 
-        // Fun Fact Banner
+        // Fun Fact Banner with sparkle icon
         canvas.drawRoundRect(RectF(64f, 1060f, width - 64f, 1265f), 32f, 32f, accentSoftPaint)
+        canvas.drawCircle(126f, 1162f, 36f, accentPaint)
+        drawVectorIcon(context, canvas, R.drawable.ic_stat_sparkle, left = 104, top = 1140, sizePx = 44, tintColor = Color.WHITE)
+
         val factTitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#133822")
+            color = darkGreenInk
             textSize = 26f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        canvas.drawText("FUN FACT SESI INI", 104f, 1112f, factTitlePaint)
+        canvas.drawText("FUN FACT SESI INI", 184f, 1112f, factTitlePaint)
 
         val factBodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#133822")
-            textSize = 32f
+            color = darkGreenInk
+            textSize = 30f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         val staticLayout = StaticLayout.Builder
-            .obtain(session.funFactText, 0, session.funFactText.length, factBodyPaint, width - 208)
+            .obtain(session.funFactText, 0, session.funFactText.length, factBodyPaint, width - 268)
             .setAlignment(Layout.Alignment.ALIGN_NORMAL)
             .setMaxLines(3)
             .build()
         canvas.save()
-        canvas.translate(104f, 1130f)
+        canvas.translate(184f, 1130f)
         staticLayout.draw(canvas)
         canvas.restore()
 
-        // Footer
         val footerText = "Dicatat secara offline dengan Spoint"
         val fw = labelPaint.measureText(footerText)
         canvas.drawText(footerText, (width - fw) / 2f, 1315f, labelPaint)
