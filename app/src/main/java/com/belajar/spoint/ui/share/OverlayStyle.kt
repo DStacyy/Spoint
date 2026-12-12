@@ -1,5 +1,16 @@
 package com.belajar.spoint.ui.share
 
+enum class OverlayTextAlignment {
+    LEFT,
+    CENTER,
+    RIGHT;
+
+    fun next(): OverlayTextAlignment {
+        val all = entries
+        return all[(ordinal + 1) % all.size]
+    }
+}
+
 enum class OverlayBackdropStyle(val labelId: String, val labelEn: String) {
     TRANSPARENT("Transparan", "Transparent"),
     DARK_FROSTED("Kaca Gelap", "Dark Glass"),

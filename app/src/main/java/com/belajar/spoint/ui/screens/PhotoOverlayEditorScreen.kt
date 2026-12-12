@@ -11,6 +11,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -84,6 +86,7 @@ import com.belajar.spoint.model.WorkoutSession
 import com.belajar.spoint.ui.share.OverlayBackdropStyle
 import com.belajar.spoint.ui.share.OverlayGeometry
 import com.belajar.spoint.ui.share.OverlayPalette
+import com.belajar.spoint.ui.share.OverlayTextAlignment
 import com.belajar.spoint.ui.share.PhotoOverlayRenderer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -111,6 +114,7 @@ fun PhotoOverlayEditorScreen(
 
     var selectedColor by remember { mutableStateOf(OverlayPalette.colors.first()) }
     var backdropStyle by remember { mutableStateOf(OverlayBackdropStyle.TRANSPARENT) }
+    var textAlignment by remember { mutableStateOf(OverlayTextAlignment.LEFT) }
     var overlayScale by remember { mutableFloatStateOf(1.0f) }
     var centerX by remember { mutableFloatStateOf(0.36f) }
     var centerY by remember { mutableFloatStateOf(0.74f) }
@@ -179,10 +183,10 @@ fun PhotoOverlayEditorScreen(
                         .aspectRatio(aspect)
                         .clip(RoundedCornerShape(18.dp))
                 ) {
+                    val containerMaxWidth = maxWidth
                     val containerWidthPx = with(LocalDensity.current) { maxWidth.toPx() }
                     val containerHeightPx = with(LocalDensity.current) { maxHeight.toPx() }
-                    val boxWidthDp = (maxWidth * 0.56f * overlayScale).coerceAtMost(maxWidth * 0.90f)
-                    val fallbackWidthPx = with(LocalDensity.current) { boxWidthDp.toPx() }
+                    val fallbackWidthPx = with(LocalDensity.current) { (150.dp * overlayScale).toPx() }
                     val fallbackHeightPx = with(LocalDensity.current) { (150.dp * overlayScale).toPx() }
 
                     val actualBoxW = if (measuredBoxSize.width > 0) measuredBoxSize.width.toFloat() else fallbackWidthPx
@@ -255,16 +259,27 @@ fun PhotoOverlayEditorScreen(
                             Shadow(color = sColor, offset = Offset(0f, 2f), blurRadius = 6f)
                         } else null
 
+                        val columnAlignment = when (textAlignment) {
+                            OverlayTextAlignment.LEFT -> Alignment.Start
+                            OverlayTextAlignment.CENTER -> Alignment.CenterHorizontally
+                            OverlayTextAlignment.RIGHT -> Alignment.End
+                        }
+
                         Column(
                             modifier = Modifier
                                 .offset { IntOffset(offsetX, offsetY) }
-                                .width(boxWidthDp)
+                                .widthIn(min = (110 * overlayScale).dp, max = containerMaxWidth * 0.88f)
                                 .onSizeChanged { measuredBoxSize = it }
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(bgColor)
                                 .then(borderMod)
-                                .padding(horizontal = (12 * overlayScale).dp, vertical = (10 * overlayScale).dp),
-                            verticalArrangement = Arrangement.spacedBy((6 * overlayScale).dp)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) { textAlignment = textAlignment.next() }
+                                .padding(horizontal = (14 * overlayScale).dp, vertical = (10 * overlayScale).dp),
+                            verticalArrangement = Arrangement.spacedBy((6 * overlayScale).dp),
+                            horizontalAlignment = columnAlignment
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 val sportIcon = when (session.sportType) {
@@ -291,9 +306,8 @@ fun PhotoOverlayEditorScreen(
                             }
 
                             Column(
-                                modifier = Modifier.fillMaxWidth(),
                                 verticalArrangement = Arrangement.spacedBy((8 * overlayScale).dp),
-                                horizontalAlignment = Alignment.Start
+                                horizontalAlignment = columnAlignment
                             ) {
                                 OverlayStatCol(
                                     icon = Icons.Outlined.LocationOn,
@@ -301,7 +315,8 @@ fun PhotoOverlayEditorScreen(
                                     value = "${Formatters.formatDistanceKm(session.distanceMeters)} km",
                                     color = textColor,
                                     scale = overlayScale,
-                                    shadow = shadow
+                                    shadow = shadow,
+                                    alignment = columnAlignment
                                 )
                                 OverlayStatCol(
                                     icon = Icons.Outlined.Timer,
@@ -309,7 +324,8 @@ fun PhotoOverlayEditorScreen(
                                     value = Formatters.formatDurationReadable(session.movingSeconds, language),
                                     color = textColor,
                                     scale = overlayScale,
-                                    shadow = shadow
+                                    shadow = shadow,
+                                    alignment = columnAlignment
                                 )
                                 OverlayStatCol(
                                     icon = Icons.Outlined.Speed,
@@ -321,7 +337,8 @@ fun PhotoOverlayEditorScreen(
                                     value = Formatters.formatPrimaryMetric(session.sportType, session.avgSpeedKmh, language),
                                     color = textColor,
                                     scale = overlayScale,
-                                    shadow = shadow
+                                    shadow = shadow,
+                                    alignment = columnAlignment
                                 )
                             }
                         }
@@ -396,7 +413,7 @@ fun PhotoOverlayEditorScreen(
                                 bitmapState?.let { bmp ->
                                     val saved = PhotoOverlayRenderer.saveToGallery(
                                         context, bmp, session, language, selectedColor.colorArgb,
-                                        backdropStyle, overlayScale, centerX, centerY
+                                        backdropStyle, textAlignment, overlayScale, centerX, centerY
                                     )
                                     Toast.makeText(
                                         context,
@@ -415,7 +432,7 @@ fun PhotoOverlayEditorScreen(
                                 bitmapState?.let { bmp ->
                                     PhotoOverlayRenderer.renderAndShare(
                                         context, bmp, session, language, selectedColor.colorArgb,
-                                        backdropStyle, overlayScale, centerX, centerY
+                                        backdropStyle, textAlignment, overlayScale, centerX, centerY
                                     )
                                 }
                             },
@@ -440,9 +457,10 @@ private fun OverlayStatCol(
     color: Color,
     scale: Float,
     shadow: Shadow?,
+    alignment: Alignment.Horizontal = Alignment.Start,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier) {
+    Column(modifier = modifier, horizontalAlignment = alignment) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 imageVector = icon,

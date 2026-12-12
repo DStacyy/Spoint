@@ -50,4 +50,15 @@ class OverlayStyleTest {
         assertTrue(midX in 0.42f..0.58f)
         assertEquals(0.78f, midY, 0.001f)
     }
+
+    @Test
+    fun textAlignment_cyclesLeftCenterRightAndWraps() {
+        var current = OverlayTextAlignment.LEFT
+        current = current.next()
+        assertEquals(OverlayTextAlignment.CENTER, current)
+        current = current.next()
+        assertEquals(OverlayTextAlignment.RIGHT, current)
+        current = current.next()
+        assertEquals(OverlayTextAlignment.LEFT, current)
+    }
 }
