@@ -7,7 +7,7 @@ import org.junit.Test
 class OverlayStyleTest {
 
     @Test
-    fun backdropStyle_cyclesThroughAllFourAndWrapsAround() {
+    fun backdropStyle_cyclesThroughAllFiveIncludingGlassmorphism() {
         var current = OverlayBackdropStyle.TRANSPARENT
         val visited = mutableListOf(current)
         repeat(OverlayBackdropStyle.entries.size) {
@@ -15,6 +15,8 @@ class OverlayStyleTest {
             visited.add(current)
         }
         assertEquals(OverlayBackdropStyle.TRANSPARENT, current)
+        assertEquals(5, OverlayBackdropStyle.entries.size)
+        assertTrue(visited.contains(OverlayBackdropStyle.GLASSMORPHISM))
         assertEquals(OverlayBackdropStyle.entries.size, visited.dropLast(1).toSet().size)
     }
 

@@ -4,7 +4,8 @@ enum class OverlayBackdropStyle(val labelId: String, val labelEn: String) {
     TRANSPARENT("Transparan", "Transparent"),
     DARK_FROSTED("Kaca Gelap", "Dark Glass"),
     LIGHT_FROSTED("Kaca Terang", "Light Glass"),
-    OUTLINE("Bingkai Tipis", "Outline");
+    OUTLINE("Bingkai Tipis", "Outline"),
+    GLASSMORPHISM("Blur Kaca", "Glass Blur");
 
     fun next(): OverlayBackdropStyle {
         val all = entries

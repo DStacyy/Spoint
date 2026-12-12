@@ -112,8 +112,8 @@ fun PhotoOverlayEditorScreen(
     var selectedColor by remember { mutableStateOf(OverlayPalette.colors.first()) }
     var backdropStyle by remember { mutableStateOf(OverlayBackdropStyle.TRANSPARENT) }
     var overlayScale by remember { mutableFloatStateOf(1.0f) }
-    var centerX by remember { mutableFloatStateOf(0.5f) }
-    var centerY by remember { mutableFloatStateOf(0.78f) }
+    var centerX by remember { mutableFloatStateOf(0.36f) }
+    var centerY by remember { mutableFloatStateOf(0.74f) }
     var measuredBoxSize by remember { mutableStateOf(IntSize.Zero) }
 
     Column(
@@ -181,9 +181,9 @@ fun PhotoOverlayEditorScreen(
                 ) {
                     val containerWidthPx = with(LocalDensity.current) { maxWidth.toPx() }
                     val containerHeightPx = with(LocalDensity.current) { maxHeight.toPx() }
-                    val boxWidthDp = (maxWidth * 0.72f * overlayScale).coerceAtMost(maxWidth * 0.94f)
+                    val boxWidthDp = (maxWidth * 0.56f * overlayScale).coerceAtMost(maxWidth * 0.90f)
                     val fallbackWidthPx = with(LocalDensity.current) { boxWidthDp.toPx() }
-                    val fallbackHeightPx = with(LocalDensity.current) { (76.dp * overlayScale).toPx() }
+                    val fallbackHeightPx = with(LocalDensity.current) { (150.dp * overlayScale).toPx() }
 
                     val actualBoxW = if (measuredBoxSize.width > 0) measuredBoxSize.width.toFloat() else fallbackWidthPx
                     val actualBoxH = if (measuredBoxSize.height > 0) measuredBoxSize.height.toFloat() else fallbackHeightPx
@@ -231,17 +231,25 @@ fun PhotoOverlayEditorScreen(
                             OverlayBackdropStyle.TRANSPARENT, OverlayBackdropStyle.OUTLINE -> Color.Transparent
                             OverlayBackdropStyle.DARK_FROSTED -> Color(0x99141A16)
                             OverlayBackdropStyle.LIGHT_FROSTED -> Color(0xB8FFFFFF)
+                            OverlayBackdropStyle.GLASSMORPHISM -> Color(0x36FFFFFF)
                         }
-                        val borderMod = if (backdropStyle == OverlayBackdropStyle.OUTLINE) {
-                            Modifier.border(
+                        val borderMod = when (backdropStyle) {
+                            OverlayBackdropStyle.OUTLINE -> Modifier.border(
                                 width = (1.5f * overlayScale).dp,
                                 color = textColor.copy(alpha = 0.82f),
                                 shape = RoundedCornerShape(14.dp)
                             )
-                        } else Modifier
+                            OverlayBackdropStyle.GLASSMORPHISM -> Modifier.border(
+                                width = (1.2f * overlayScale).dp,
+                                color = Color.White.copy(alpha = 0.45f),
+                                shape = RoundedCornerShape(14.dp)
+                            )
+                            else -> Modifier
+                        }
 
                         val useShadow = backdropStyle == OverlayBackdropStyle.TRANSPARENT ||
-                            backdropStyle == OverlayBackdropStyle.OUTLINE
+                            backdropStyle == OverlayBackdropStyle.OUTLINE ||
+                            backdropStyle == OverlayBackdropStyle.GLASSMORPHISM
                         val shadow = if (useShadow) {
                             val sColor = if (selectedColor.id == "black") Color(0x66FFFFFF) else Color(0x88000000)
                             Shadow(color = sColor, offset = Offset(0f, 2f), blurRadius = 6f)
@@ -282,9 +290,10 @@ fun PhotoOverlayEditorScreen(
                                 )
                             }
 
-                            Row(
+                            Column(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                verticalArrangement = Arrangement.spacedBy((8 * overlayScale).dp),
+                                horizontalAlignment = Alignment.Start
                             ) {
                                 OverlayStatCol(
                                     icon = Icons.Outlined.LocationOn,
@@ -292,8 +301,7 @@ fun PhotoOverlayEditorScreen(
                                     value = "${Formatters.formatDistanceKm(session.distanceMeters)} km",
                                     color = textColor,
                                     scale = overlayScale,
-                                    shadow = shadow,
-                                    modifier = Modifier.weight(1f)
+                                    shadow = shadow
                                 )
                                 OverlayStatCol(
                                     icon = Icons.Outlined.Timer,
@@ -301,8 +309,7 @@ fun PhotoOverlayEditorScreen(
                                     value = Formatters.formatDurationReadable(session.movingSeconds, language),
                                     color = textColor,
                                     scale = overlayScale,
-                                    shadow = shadow,
-                                    modifier = Modifier.weight(1f)
+                                    shadow = shadow
                                 )
                                 OverlayStatCol(
                                     icon = Icons.Outlined.Speed,
@@ -314,8 +321,7 @@ fun PhotoOverlayEditorScreen(
                                     value = Formatters.formatPrimaryMetric(session.sportType, session.avgSpeedKmh, language),
                                     color = textColor,
                                     scale = overlayScale,
-                                    shadow = shadow,
-                                    modifier = Modifier.weight(1f)
+                                    shadow = shadow
                                 )
                             }
                         }

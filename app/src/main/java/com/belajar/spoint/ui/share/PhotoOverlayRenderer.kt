@@ -7,6 +7,8 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.media.ExifInterface
@@ -88,8 +90,8 @@ object PhotoOverlayRenderer {
         val safeScale = OverlayGeometry.clampScale(overlayScale)
         val scale = (minDim / 1080f) * safeScale
 
-        val boxWidth = (w * 0.72f * safeScale).coerceAtMost(w * 0.94f)
-        val boxHeight = 230f * scale
+        val boxWidth = (w * 0.56f * safeScale).coerceAtMost(w * 0.90f)
+        val boxHeight = 365f * scale
         val (cxNorm, cyNorm) = OverlayGeometry.clampCenter(
             normalizedCenterX,
             normalizedCenterY,
@@ -125,10 +127,14 @@ object PhotoOverlayRenderer {
                 }
                 canvas.drawRoundRect(rect, corner, corner, strokePaint)
             }
+            OverlayBackdropStyle.GLASSMORPHISM -> {
+                drawGlassmorphismBackdrop(canvas, sourceBitmap, rect, corner, scale)
+            }
         }
 
         val useShadow = backdropStyle == OverlayBackdropStyle.TRANSPARENT ||
-            backdropStyle == OverlayBackdropStyle.OUTLINE
+            backdropStyle == OverlayBackdropStyle.OUTLINE ||
+            backdropStyle == OverlayBackdropStyle.GLASSMORPHISM
         val shadowColor = if (textColorArgb == 0xFF141816.toInt()) 0x66FFFFFF.toInt() else 0x88000000.toInt()
 
         val headerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -145,7 +151,7 @@ object PhotoOverlayRenderer {
         }
         val valuePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = textColorArgb
-            textSize = 40f * scale
+            textSize = 42f * scale
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             if (useShadow) setShadowLayer(8f * scale, 0f, 2f * scale, shadowColor)
         }
@@ -171,30 +177,80 @@ object PhotoOverlayRenderer {
             headerPaint
         )
 
-        val colWidth = (boxWidth - padX * 2f) / 3f
-        val labelY = top + 114f * scale
-        val valueY = top + 174f * scale
+        // Vertically stacked, left-aligned stats
         val iconSize = (22f * scale).toInt()
+        val rowStep = 94f * scale
+        val firstLabelY = top + 96f * scale
 
-        drawStatCol(
+        drawStatRow(
             context, canvas, R.drawable.ic_stat_location,
             strings.overlayDistShort, "${Formatters.formatDistanceKm(session.distanceMeters)} km",
-            left + padX, labelY, valueY, iconSize, scale, textColorArgb, labelPaint, valuePaint
+            left + padX, firstLabelY, firstLabelY + 44f * scale, iconSize, scale, textColorArgb, labelPaint, valuePaint
         )
-        drawStatCol(
+        drawStatRow(
             context, canvas, R.drawable.ic_stat_timer,
             strings.overlayTimeShort, Formatters.formatDurationReadable(session.movingSeconds, language),
-            left + padX + colWidth, labelY, valueY, iconSize, scale, textColorArgb, labelPaint, valuePaint
+            left + padX, firstLabelY + rowStep, firstLabelY + rowStep + 44f * scale, iconSize, scale, textColorArgb, labelPaint, valuePaint
         )
         val avgLabel = if (session.sportType == SportType.CYCLING) strings.overlayAvgSpeedShort else strings.overlayAvgPaceShort
         val avgVal = Formatters.formatPrimaryMetric(session.sportType, session.avgSpeedKmh, language)
-        drawStatCol(
+        drawStatRow(
             context, canvas, R.drawable.ic_stat_speed,
             avgLabel, avgVal,
-            left + padX + colWidth * 2f, labelY, valueY, iconSize, scale, textColorArgb, labelPaint, valuePaint
+            left + padX, firstLabelY + rowStep * 2f, firstLabelY + rowStep * 2f + 44f * scale, iconSize, scale, textColorArgb, labelPaint, valuePaint
         )
 
         return outBitmap
+    }
+
+    private fun drawGlassmorphismBackdrop(
+        canvas: Canvas,
+        sourceBitmap: Bitmap,
+        rect: RectF,
+        corner: Float,
+        scale: Float
+    ) {
+        val srcRect = Rect(
+            rect.left.toInt().coerceIn(0, sourceBitmap.width - 1),
+            rect.top.toInt().coerceIn(0, sourceBitmap.height - 1),
+            rect.right.toInt().coerceIn(1, sourceBitmap.width),
+            rect.bottom.toInt().coerceIn(1, sourceBitmap.height)
+        )
+        if (srcRect.width() > 8 && srcRect.height() > 8) {
+            val crop = Bitmap.createBitmap(
+                sourceBitmap,
+                srcRect.left,
+                srcRect.top,
+                srcRect.width(),
+                srcRect.height()
+            )
+            // Downscale & upscale with bilinear filtering creates a smooth frosted blur
+            val tinyW = (srcRect.width() / 14).coerceAtLeast(4)
+            val tinyH = (srcRect.height() / 14).coerceAtLeast(4)
+            val tiny = Bitmap.createScaledBitmap(crop, tinyW, tinyH, true)
+            val blurred = Bitmap.createScaledBitmap(tiny, srcRect.width(), srcRect.height(), true)
+            crop.recycle()
+            tiny.recycle()
+
+            val clipPath = Path().apply {
+                addRoundRect(rect, corner, corner, Path.Direction.CW)
+            }
+            canvas.save()
+            canvas.clipPath(clipPath)
+            canvas.drawBitmap(blurred, null, rect, Paint(Paint.FILTER_BITMAP_FLAG))
+            canvas.restore()
+            blurred.recycle()
+        }
+
+        val frostPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x36FFFFFF }
+        canvas.drawRoundRect(rect, corner, corner, frostPaint)
+
+        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0x72FFFFFF
+            style = Paint.Style.STROKE
+            strokeWidth = 3f * scale
+        }
+        canvas.drawRoundRect(rect, corner, corner, borderPaint)
     }
 
     fun renderAndShare(
@@ -258,7 +314,7 @@ object PhotoOverlayRenderer {
         return ok
     }
 
-    private fun drawStatCol(
+    private fun drawStatRow(
         context: Context,
         canvas: Canvas,
         iconRes: Int,
